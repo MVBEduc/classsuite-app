@@ -211,7 +211,7 @@
   .rec-search-compact .search-wrap input { padding: 9px 34px 9px 11px; font-size: 0.88rem; }
 
 
-  /* ClassSuite App v1.0.5 additions (preserves exact v1.0.0 Hub card layout) */
+  /* ClassSuite App v1.0.6 additions (preserves exact v1.0.0 Hub card layout) */
   .ws-card-wrap { position: relative; margin-bottom: 10px; }
   .ws-card-wrap .ws-card { margin-bottom: 0; padding-right: 52px; }
   .ws-edit-fab {
@@ -301,7 +301,7 @@
     </div>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      ClassSuite App v1.0.5 • ZipScan v1.2.8 Integrated
+      ClassSuite App v1.0.6 • ZipScan v1.2.8 Integrated
     </div>
   </section>
 
@@ -780,7 +780,7 @@
     <div class="card card-tight">
       <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">App Info &amp; Maintenance</div>
       <div style="font-size:0.8rem;color:#334155;margin-bottom:10px;">
-        <strong>ClassSuite App v1.0.5</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
+        <strong>ClassSuite App v1.0.6</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
         <span style="font-size:0.72rem;color:var(--muted);">6-card mobile Hub • Offline-ready PWA</span>
       </div>
       <div class="row" style="gap:8px;">
@@ -2369,6 +2369,7 @@
   let _csAutoTimer = null;
 
   function scheduleAppAutoSync() {
+    if (localStorage.getItem("classsuite_app_autosync_v1") === "0") return;
     if (!navigator.onLine || !state.user) return;
     clearTimeout(_csAutoTimer);
     const pill = document.getElementById("netPill");
@@ -2425,7 +2426,7 @@
     } catch (e) { showToast("Roster sync error: " + (e.message || e)); }
   }
 
-  // ClassSuite App v1.0.5 — Exact v1.0.0 Hub Layout (6 Cards) + SY/Sem Filter + Student Monitor (Web Grades) + Settings
+  // ClassSuite App v1.0.6 — Exact v1.0.0 Hub Layout (6 Cards) + SY/Sem Filter + Student Monitor (Web Grades) + Settings
   const WS_META_KEY = "classsuite_app_ws_meta_v1";
   const SYSEM_KEY = "classsuite_app_sysem_v1";
   const AUTOSYNC_KEY = "classsuite_app_autosync_v1";
@@ -2576,7 +2577,8 @@
     const clsGrades = gCache[picked._classId] || null;
     let termsHtml = "";
     if (clsGrades && clsGrades.terms && typeof clsGrades.terms === "object") {
-      const tKeys = Object.keys(clsGrades.terms);
+      const _tOrder = { prelim: 1, midterm: 2, final: 3, t1: 1, t2: 2, t3: 3, t4: 4 };
+      const tKeys = Object.keys(clsGrades.terms).sort((a, b) => (_tOrder[a] || 99) - (_tOrder[b] || 99) || a.localeCompare(b));
       termsHtml = tKeys.map(tk => {
         const tObj = clsGrades.terms[tk];
         const sData = tObj && tObj.students && tObj.students[picked.id];
@@ -2720,7 +2722,7 @@
   document.getElementById("setSemSel").addEventListener("change", e => { const s = loadSySem(); saveSySem(s.sy, e.target.value); renderHubSySem(); showToast("Default Semester saved."); });
   document.getElementById("btnSetExportJson").addEventListener("click", () => {
     const payload = {
-      app: "ClassSuite App", version: "1.0.5", exportedAt: new Date().toISOString(),
+      app: "ClassSuite App", version: "1.0.6", exportedAt: new Date().toISOString(),
       sySem: loadSySem(), wsMeta: loadWsMetaAll(), gradesCache: loadGradesCache(),
       rosters: state.rosters, attRecords: state.attRecords, recRecords: state.recRecords
     };
