@@ -211,9 +211,9 @@
   .rec-search-compact .search-wrap input { padding: 9px 34px 9px 11px; font-size: 0.88rem; }
 
 
-  /* ClassSuite App v1.0.1 additions */
+  /* ClassSuite App v1.0.2 additions (keeps exact v1.0.0 Hub card layout) */
   .ws-card-wrap { position: relative; margin-bottom: 10px; }
-  .ws-card-wrap .ws-card { margin-bottom: 0; padding-right: 48px; }
+  .ws-card-wrap .ws-card { margin-bottom: 0; padding-right: 52px; }
   .ws-edit-fab {
     position: absolute; top: 50%; right: 12px; transform: translateY(-50%);
     z-index: 5; background: #fff; border: 1px solid #cbd5e1; color: #334155;
@@ -222,23 +222,6 @@
     box-shadow: 0 2px 6px rgba(15,23,42,.08);
   }
   .ws-badge img.ws-logo-img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
-  .ws-tabbar {
-    position: sticky; top: 0; z-index: 40;
-    display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch;
-    background: #fff; border-bottom: 1px solid #e2e8f0;
-    padding: 8px 10px; margin: -12px -12px 12px -12px;
-    scrollbar-width: none;
-  }
-  .ws-tabbar::-webkit-scrollbar { display: none; }
-  .ws-tab {
-    flex: 0 0 auto; border: 1px solid #e2e8f0; background: #f8fafc; color: #334155;
-    border-radius: 999px; padding: 6px 12px; font-size: 0.76rem; font-weight: 800;
-    white-space: nowrap; text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
-  }
-  .ws-tab.active { background: var(--accent, #0f172a); color: #fff; border-color: var(--accent, #0f172a); }
-  .ws-top-bar {
-    background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px; margin-bottom: 12px;
-  }
   .mon-stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
   .mon-stat { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 8px; text-align: center; }
   .mon-stat .mv { font-size: 1.15rem; font-weight: 900; color: #0f172a; }
@@ -319,57 +302,32 @@
       <div class="ws-badge" style="background:#4f46e5;color:#fff;">SP</div>
       <div>
         <div class="ws-title" style="color:#312e81;">Student Portal</div>
-        <div class="ws-sub">View individual student grades &amp; attendance performance</div>
+        <div class="ws-sub">Search grades &amp; attendance across all classes &amp; workspaces</div>
       </div>
       <div class="ws-arrow" style="color:#4f46e5;">›</div>
     </button>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      ClassSuite App v1.0.1 • ZipScan v1.2.8 Integrated
+      ClassSuite App v1.0.2 • ZipScan v1.2.8 Integrated
     </div>
   </section>
 
-  <!-- SHARED WORKSPACE TAB BAR (7 tabs, matches ClassSuite Web order, starts on Roster) -->
-  <div id="wsShellBar" class="hidden">
-    <div class="ws-tabbar" id="wsTabBar">
-      <button class="ws-tab" data-tab="roster" type="button">👥 Classes / Roster</button>
-      <button class="ws-tab" data-tab="att" type="button">📋 Attendance</button>
-      <button class="ws-tab" data-tab="rec" type="button">🎤 Recitation</button>
-      <a class="ws-tab" href="./zipscan.html">📝 ZipScan</a>
-      <button class="ws-tab" data-tab="gradebook" type="button">📊 Gradebook</button>
-      <button class="ws-tab" data-tab="monitor" type="button">🔍 Student Monitor</button>
-      <button class="ws-tab" data-tab="settings" type="button">⚙️ Settings</button>
-    </div>
-    <div class="ws-top-bar">
-      <div class="grid-2" style="gap:6px;margin-bottom:6px;">
-        <div>
-          <label class="fld" for="topSySel" style="margin-bottom:2px;">School Year</label>
-          <select id="topSySel" style="padding:6px 8px;font-size:0.8rem;"></select>
-        </div>
-        <div>
-          <label class="fld" for="topSemSel" style="margin-bottom:2px;">Semester</label>
-          <select id="topSemSel" style="padding:6px 8px;font-size:0.8rem;"></select>
-        </div>
-      </div>
-      <div class="grid-2" style="gap:6px;">
-        <div>
-          <label class="fld" for="topClassSel" style="margin-bottom:2px;">Active Class Roster</label>
-          <select id="topClassSel" style="padding:6px 8px;font-size:0.8rem;"></select>
-        </div>
-        <div>
-          <label class="fld" for="topTermSel" style="margin-bottom:2px;">Term / Period</label>
-          <select id="topTermSel" style="padding:6px 8px;font-size:0.8rem;"></select>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- SCREEN 2: WORKSPACE HUB (ACTIVE CLASS + COMBINED PICKER) -->
+  <!-- SCREEN 2: WORKSPACE HUB (EXACT v1.0.0 CARD LAYOUT, WEB TAB ORDER) -->
   <section id="scrHub" class="hidden">
     <div class="card card-tight">
       <div style="font-weight:900;font-size:1rem;color:var(--accent);text-align:center;" id="hubSchoolName"></div>
-      <div style="margin-top:10px;">
-        <label class="fld" for="hubClassSel">Active Class Roster (Applies to Attendance &amp; Recitation)</label>
+      <div class="grid-2" style="gap:8px;margin-top:10px;">
+        <div>
+          <label class="fld" for="hubSySel">School Year</label>
+          <select id="hubSySel"></select>
+        </div>
+        <div>
+          <label class="fld" for="hubSemSel">Semester</label>
+          <select id="hubSemSel"></select>
+        </div>
+      </div>
+      <div style="margin-top:8px;">
+        <label class="fld" for="hubClassSel">Active Class Roster (Applies to All Tabs)</label>
         <select id="hubClassSel"></select>
       </div>
       <div style="margin-top:8px;">
@@ -385,11 +343,19 @@
       </div>
     </div>
 
+    <button id="btnOpenRoster" class="hub-btn" type="button">
+      <div class="hub-icon">👥</div>
+      <div>
+        <div class="hub-title">Classes / Roster</div>
+        <div class="hub-desc">Add, edit &amp; remove students (synced to MacBook)</div>
+      </div>
+    </button>
+
     <button id="btnOpenAtt" class="hub-btn" type="button">
       <div class="hub-icon">✅</div>
       <div>
         <div class="hub-title">Attendance</div>
-        <div class="hub-desc">Manual roll call, barcode ID scan &amp; 15/30-min auto timer</div>
+        <div class="hub-desc">Manual roll call (P/A/AE/L/LE), barcode ID scan &amp; auto timer</div>
       </div>
       <span id="badgeAttUnsynced" class="unsynced-pill clean">Synced</span>
     </button>
@@ -403,15 +369,7 @@
       <span id="badgeRecUnsynced" class="unsynced-pill clean">Synced</span>
     </button>
 
-    <button id="btnOpenRoster" class="hub-btn" type="button">
-      <div class="hub-icon">👥</div>
-      <div>
-        <div class="hub-title">Class Roster</div>
-        <div class="hub-desc">Add, edit &amp; remove students (synced to MacBook)</div>
-      </div>
-    </button>
-
-    <a href="./zipscan.html" class="hub-btn" style="text-decoration:none;color:inherit;">
+    <a id="btnOpenZipscan" href="./zipscan.html" class="hub-btn" style="text-decoration:none;color:inherit;">
       <div class="hub-icon">📝</div>
       <div>
         <div class="hub-title">ZipScan (Exams)</div>
@@ -424,6 +382,22 @@
       <div>
         <div class="hub-title">Gradebook <span style="font-size:0.65rem;font-weight:800;background:#e2e8f0;color:#334155;padding:2px 6px;border-radius:999px;vertical-align:middle;">READ-ONLY</span></div>
         <div class="hub-desc">View synced recitation grades &amp; attendance summary</div>
+      </div>
+    </button>
+
+    <button id="btnOpenMonitor" class="hub-btn" type="button">
+      <div class="hub-icon">🔍</div>
+      <div>
+        <div class="hub-title">Student Monitor / Portal</div>
+        <div class="hub-desc">Search individual student grades &amp; attendance history</div>
+      </div>
+    </button>
+
+    <button id="btnOpenSettings" class="hub-btn" type="button">
+      <div class="hub-icon">⚙️</div>
+      <div>
+        <div class="hub-title">Settings</div>
+        <div class="hub-desc">Cloud sync, SY/Sem defaults, workspace logos &amp; backup</div>
       </div>
     </button>
 
@@ -770,15 +744,21 @@
     <div class="card card-tight">
       <div class="row-between" style="margin-bottom:8px;">
         <div>
-          <div style="font-size:0.7rem;font-weight:800;color:var(--muted);text-transform:uppercase;">Student Monitor / Portal</div>
+          <div style="font-size:0.7rem;font-weight:800;color:var(--muted);text-transform:uppercase;" id="monSubtitle">Student Monitor / Portal</div>
           <div id="monActiveBanner" style="font-weight:900;font-size:0.9rem;color:var(--accent);"></div>
         </div>
         <button id="btnMonBackPortal" class="btn btn-outline btn-sm hidden" type="button">← Portal</button>
       </div>
-      <div class="grid-2" style="gap:6px;margin-bottom:8px;">
-        <input id="monSearchInp" type="text" placeholder="Search name or ID..." autocomplete="off">
+      <div style="margin-bottom:6px;">
+        <input id="monSearchInp" type="text" placeholder="Search student name, ID, or class..." autocomplete="off">
+      </div>
+      <div style="margin-bottom:8px;">
         <select id="monStuSel"></select>
       </div>
+      <label id="monScopeWrap" class="row" style="gap:6px;font-size:0.76rem;font-weight:700;color:var(--muted);margin-bottom:8px;cursor:pointer;">
+        <input id="monAllWsChk" type="checkbox">
+        <span>Search across all classes &amp; both workspaces</span>
+      </label>
       <div id="monCardWrap"></div>
     </div>
   </section>
@@ -832,8 +812,8 @@
     <div class="card card-tight">
       <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">App Info &amp; Maintenance</div>
       <div style="font-size:0.8rem;color:#334155;margin-bottom:10px;">
-        <strong>ClassSuite App v1.0.1</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
-        <span style="font-size:0.72rem;color:var(--muted);">7-tab mobile suite • Offline-ready PWA</span>
+        <strong>ClassSuite App v1.0.2</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
+        <span style="font-size:0.72rem;color:var(--muted);">Original Hub card layout • Offline-ready PWA</span>
       </div>
       <div class="row" style="gap:8px;">
         <button id="btnSetRefreshCache" class="btn btn-outline btn-sm" style="flex:1;" type="button">↻ Refresh Cache</button>
@@ -861,9 +841,7 @@
         </div>
         <button id="btnWsClearLogo" class="btn btn-outline btn-sm" type="button" style="color:#dc2626;">Remove</button>
       </div>
-      <div class="row" style="gap:8px;">
-        <button id="btnWsSaveMeta" class="btn btn-primary" style="flex:1;" type="button">Save Workspace</button>
-      </div>
+      <button id="btnWsSaveMeta" class="btn btn-primary btn-block" type="button">Save Workspace</button>
     </div>
   </div>
 
@@ -2071,54 +2049,42 @@
 
   async function go(screen) {
     await stopCamera();
-    if (screen === "hub" || screen === "randomizer") screen = "roster";
+    if (screen === "randomizer") screen = "hub";
     state.screen = screen;
     document.getElementById("scrLaunch").classList.toggle("hidden", screen !== "launch");
     _updateUndoRedoUi();
-    const scrHub = document.getElementById("scrHub");
-    if (scrHub) scrHub.classList.add("hidden");
+    document.getElementById("scrHub").classList.toggle("hidden", screen !== "hub");
     document.getElementById("scrAtt").classList.toggle("hidden", screen !== "att");
     document.getElementById("scrRec").classList.toggle("hidden", screen !== "rec");
     document.getElementById("scrRoster").classList.toggle("hidden", screen !== "roster");
     document.getElementById("scrGradebook").classList.toggle("hidden", screen !== "gradebook");
-    const scrMon = document.getElementById("scrMonitor");
-    if (scrMon) scrMon.classList.toggle("hidden", screen !== "monitor");
-    const scrSet = document.getElementById("scrSettings");
-    if (scrSet) scrSet.classList.toggle("hidden", screen !== "settings");
-
-    const shellBar = document.getElementById("wsShellBar");
-    const showShell = (screen !== "launch") && !(screen === "monitor" && window._monFromPortal);
-    if (shellBar) shellBar.classList.toggle("hidden", !showShell);
-
+    document.getElementById("scrMonitor").classList.toggle("hidden", screen !== "monitor");
+    document.getElementById("scrSettings").classList.toggle("hidden", screen !== "settings");
     document.getElementById("btnNavBack").classList.toggle("hidden", screen === "launch");
     document.body.classList.remove("theme-sct", "theme-icsj");
     if (state.ws === "sct") document.body.classList.add("theme-sct");
     if (state.ws === "icsj") document.body.classList.add("theme-icsj");
 
-    const meta = getWsMeta(state.ws || "sct");
     const hdrT = document.getElementById("hdrTitle"), hdrS = document.getElementById("hdrSub");
-    const screenLabelMap = {
-      roster: "Classes / Roster", att: "Attendance", rec: "Recitation",
-      gradebook: "Gradebook", monitor: "Student Monitor", settings: "Settings"
-    };
     if (screen === "launch") {
       hdrT.textContent = "ClassSuite App";
       hdrS.textContent = "Mobile Grading, Attendance & ZipScan";
     } else if (screen === "monitor" && window._monFromPortal) {
       hdrT.textContent = "Student Portal";
-      hdrS.textContent = "Individual grades & performance";
+      hdrS.textContent = "All Classes & Workspaces";
     } else {
-      const shortWs = meta.short || (state.ws === "icsj" ? "IC-SJ / DepEd" : "SCT-SED");
-      hdrT.textContent = `${shortWs} • ${screenLabelMap[screen] || "Workspace"}`;
-      hdrS.textContent = meta.sub || (state.ws === "icsj" ? "Instituto de Caceres – San Jose" : "Siena College Tigaon, Inc.");
+      const m = getWsMeta(state.ws || "sct");
+      const sName = m.short || (state.ws === "icsj" ? "IC-SJ / DepEd" : "SCT-SED");
+      const labelMap = { hub: "", att: " • Attendance", rec: " • Recitation", roster: " • Roster", gradebook: " • Gradebook", monitor: " • Monitor", settings: " • Settings" };
+      hdrT.textContent = sName + (labelMap[screen] || "");
+      hdrS.textContent = m.sub || (state.ws === "icsj" ? "Instituto de Caceres – San Jose" : "Siena College Tigaon, Inc.");
     }
-
-    document.querySelectorAll("#wsTabBar .ws-tab[data-tab]").forEach(b => {
-      b.classList.toggle("active", b.dataset.tab === screen);
-    });
-
-    if (showShell) {
-      renderTopSelectors();
+    if (screen === "hub") {
+      const m = getWsMeta(state.ws || "sct");
+      document.getElementById("hubSchoolName").textContent = m.title || (state.ws === "icsj" ? "Instituto de Caceres – San Jose" : "Siena College Tigaon, Inc.");
+      try { localStorage.setItem("classsuite_app_last_ws", state.ws || "sct"); } catch (e) {}
+      renderHubSySem();
+      renderHubControls();
     }
     const terms = getTermOptions(state.ws);
     if (screen === "att") {
@@ -2139,9 +2105,9 @@
 
   function bindEvents() {
     document.querySelectorAll(".ws-card").forEach(btn => btn.addEventListener("click", () => {
-      window._monFromPortal = false; state.ws = btn.dataset.ws; state.activeClassId = ""; state.activeTerm = ""; go("roster");
+      state.ws = btn.dataset.ws; state.activeClassId = ""; state.activeTerm = ""; go("hub");
     }));
-    document.getElementById("btnNavBack").addEventListener("click", () => { window._monFromPortal = false; go("launch"); });
+    document.getElementById("btnNavBack").addEventListener("click", () => { if (state.screen === "monitor" && window._monFromPortal) { window._monFromPortal = false; go("launch"); } else { go(state.screen === "hub" ? "launch" : "hub"); } });
     document.getElementById("btnSwitchWs").addEventListener("click", () => go("launch"));
     document.getElementById("hubClassSel").addEventListener("change", e => { state.activeClassId = e.target.value; state.combineClasses = true; renderHubControls(); });
     document.getElementById("hubTermSel").addEventListener("change", e => { state.activeTerm = e.target.value; });
@@ -2491,7 +2457,7 @@
     </table>`;
   }
 
-  // ClassSuite App v1.0.1 — Branding, Top Selectors, Student Monitor, Settings
+  // ClassSuite App v1.0.2 — Exact v1.0.0 Hub Layout + Branding + SY/Sem + Student Portal + Settings
   const WS_META_KEY = "classsuite_app_ws_meta_v1";
   const SYSEM_KEY = "classsuite_app_sysem_v1";
   const AUTOSYNC_KEY = "classsuite_app_autosync_v1";
@@ -2511,8 +2477,7 @@
     const def = wsKey === "icsj"
       ? { short: "IC-SJ", title: "IC-SJ / DepEd Workspace", sub: "Instituto de Caceres – San Jose • JHS / SHS", logo: "" }
       : { short: "SCT", title: "SCT-SED Workspace", sub: "Siena College Tigaon, Inc. • College Classes", logo: "" };
-    const saved = loadWsMetaAll()[wsKey] || {};
-    return Object.assign({}, def, saved);
+    return Object.assign({}, def, loadWsMetaAll()[wsKey] || {});
   }
   function applyWsBranding() {
     ["sct", "icsj"].forEach(k => {
@@ -2536,8 +2501,7 @@
     document.getElementById("wsInpTitle").value = m.title || "";
     document.getElementById("wsInpSub").value = m.sub || "";
     document.getElementById("wsInpLogo").value = "";
-    const prev = document.getElementById("wsLogoPreview");
-    prev.innerHTML = _editingLogoData ? `<img src="${_editingLogoData}" style="width:100%;height:100%;object-fit:cover;">` : esc(m.short || wsKey.toUpperCase());
+    document.getElementById("wsLogoPreview").innerHTML = _editingLogoData ? `<img src="${_editingLogoData}" style="width:100%;height:100%;object-fit:cover;">` : esc(m.short || wsKey.toUpperCase());
     document.getElementById("wsEditModal").classList.remove("hidden");
   }
 
@@ -2550,41 +2514,33 @@
   function saveSySem(sy, sem) {
     try { localStorage.setItem(SYSEM_KEY, JSON.stringify({ sy, sem })); } catch (e) {}
   }
-
-  function renderTopSelectors() {
+  function renderHubSySem() {
     const { sy, sem } = loadSySem();
-    const sySel = document.getElementById("topSySel");
-    const semSel = document.getElementById("topSemSel");
-    const clsSel = document.getElementById("topClassSel");
-    const termSel = document.getElementById("topTermSel");
+    const sySel = document.getElementById("hubSySel");
+    const semSel = document.getElementById("hubSemSel");
     if (sySel) { sySel.innerHTML = SY_OPTIONS.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); sySel.value = sy; }
     if (semSel) { semSel.innerHTML = SEM_OPTIONS.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); semSel.value = sem; }
-    const clsList = getWsClasses(state.ws);
-    if (!state.activeClassId && clsList.length) state.activeClassId = clsList[0].id;
-    if (clsSel) {
-      clsSel.innerHTML = clsList.map(c => `<option value="${esc(c.id)}">${esc(c.name || c.id)}${c.section ? " (" + esc(c.section) + ")" : ""}</option>`).join("") || `<option value="">No classes yet</option>`;
-      clsSel.value = state.activeClassId || "";
-    }
-    const terms = getTermOptions(state.ws);
-    if (!state.activeTerm && terms.length) state.activeTerm = terms[0].key;
-    if (termSel) {
-      termSel.innerHTML = terms.map(t => `<option value="${esc(t.key)}">${esc(t.label)}</option>`).join("");
-      termSel.value = state.activeTerm || "";
-    }
   }
 
   function renderMonitorView() {
-    const backBtn = document.getElementById("btnMonBackPortal");
-    if (backBtn) backBtn.classList.toggle("hidden", !window._monFromPortal);
-    document.getElementById("monActiveBanner").textContent = window._monFromPortal ? "All Synced Classes" : activeGroupLabel();
+    const fromPortal = !!window._monFromPortal;
+    document.getElementById("btnMonBackPortal").classList.toggle("hidden", !fromPortal);
+    document.getElementById("monScopeWrap").classList.toggle("hidden", fromPortal);
+    const searchAll = fromPortal || document.getElementById("monAllWsChk").checked;
+    document.getElementById("monSubtitle").textContent = fromPortal ? "Student Portal (All Workspaces)" : "Student Monitor";
+    document.getElementById("monActiveBanner").textContent = searchAll ? "All Classes & Workspaces (SCT-SED + IC-SJ)" : activeGroupLabel();
+
     const q = (document.getElementById("monSearchInp").value || "").trim().toLowerCase();
-    const pool = window._monFromPortal
+    const pool = searchAll
       ? state.rosters.flatMap(c => (c.students || []).map(s => Object.assign({}, s, { _classId: c.id, _className: c.name, _school: c.school || "sct" })))
       : getActiveStudents().map(s => { const c = getClassById(s._classId); return Object.assign({}, s, { _className: (c && c.name) || "", _school: state.ws }); });
-    const filtered = pool.filter(s => !q || String(s.name || "").toLowerCase().includes(q) || String(s.origId || "").toLowerCase().includes(q));
+    const filtered = pool.filter(s => !q || String(s.name || "").toLowerCase().includes(q) || String(s.origId || "").toLowerCase().includes(q) || String(s._className || "").toLowerCase().includes(q));
     const sel = document.getElementById("monStuSel");
     const prevVal = sel.value;
-    sel.innerHTML = filtered.map((s, i) => `<option value="${esc(s._classId)}::${esc(s.id)}">${esc(s.name)}${window._monFromPortal && s._className ? " — " + esc(s._className) : ""}</option>`).join("") || `<option value="">No matching students</option>`;
+    sel.innerHTML = filtered.map(s => {
+      const wsTag = (s._school === "icsj" ? "IC-SJ" : "SCT");
+      return `<option value="${esc(s._classId)}::${esc(s.id)}">${esc(s.name)}${searchAll ? ` — ${wsTag}: ${esc(s._className || "")}` : ""}</option>`;
+    }).join("") || `<option value="">No matching students</option>`;
     if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) sel.value = prevVal;
     const picked = filtered.find(s => `${s._classId}::${s.id}` === sel.value) || filtered[0];
     const wrap = document.getElementById("monCardWrap");
@@ -2593,6 +2549,7 @@
       return;
     }
     const ws = picked._school || state.ws || "sct";
+    const wsBadge = ws === "icsj" ? "IC-SJ / DepEd" : "SCT-SED";
     const term = state.activeTerm || (getTermOptions(ws)[0] || {}).key || "prelim";
     const rec = state.recRecords.find(r => r.key === recKey(ws, picked._classId, term));
     const pts = (rec && rec.points && Number(rec.points[picked.id])) || 0;
@@ -2615,7 +2572,10 @@
     const rate = total ? Math.round(((p + l + le + ae) / total) * 100) + "%" : "—";
     wrap.innerHTML = `
       <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:12px;">
-        <div style="font-size:1.05rem;font-weight:900;color:#0f172a;">${esc(picked.name)}</div>
+        <div class="row-between" style="gap:6px;">
+          <div style="font-size:1.02rem;font-weight:900;color:#0f172a;">${esc(picked.name)}</div>
+          <span style="font-size:0.65rem;font-weight:800;background:#e0e7ff;color:#3730a3;padding:2px 7px;border-radius:999px;">${esc(wsBadge)}</span>
+        </div>
         <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">ID: ${esc(picked.origId || "—")} • ${esc(picked._className || "")}</div>
         <div class="mon-stat-grid">
           <div class="mon-stat"><div class="mv">${pts}</div><div class="ml">Rec Pts</div></div>
@@ -2636,8 +2596,7 @@
     document.getElementById("setAuthStatus").textContent = state.user
       ? `Signed in as ${state.user.email || state.user.displayName || "Google Account"}`
       : "Not signed in (offline mode active)";
-    const autoOn = localStorage.getItem(AUTOSYNC_KEY) !== "0";
-    document.getElementById("setAutoSyncChk").checked = autoOn;
+    document.getElementById("setAutoSyncChk").checked = localStorage.getItem(AUTOSYNC_KEY) !== "0";
     const { sy, sem } = loadSySem();
     const sSy = document.getElementById("setSySel"), sSem = document.getElementById("setSemSel");
     sSy.innerHTML = SY_OPTIONS.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
@@ -2645,44 +2604,20 @@
     sSy.value = sy; sSem.value = sem;
   }
 
-  // Override scheduleAppAutoSync to respect Settings toggle
-  const _origSchedule = typeof scheduleAppAutoSync === "function" ? scheduleAppAutoSync : null;
-  if (_origSchedule) {
-    window._csAutoSyncAllowed = () => localStorage.getItem(AUTOSYNC_KEY) !== "0";
-  }
+  // Hub card listeners
+  document.getElementById("btnOpenRoster").addEventListener("click", () => go("roster"));
+  document.getElementById("btnOpenGradebook").addEventListener("click", () => go("gradebook"));
+  document.getElementById("btnOpenMonitor").addEventListener("click", () => { window._monFromPortal = false; document.getElementById("monAllWsChk").checked = false; go("monitor"); });
+  document.getElementById("btnOpenSettings").addEventListener("click", () => go("settings"));
+  document.getElementById("btnOpenZipscan").addEventListener("click", () => {
+    try { localStorage.setItem("classsuite_app_last_ws", state.ws || "sct"); } catch (e) {}
+  });
+  document.getElementById("hubSySel").addEventListener("change", e => { const s = loadSySem(); saveSySem(e.target.value, s.sem); showToast("School Year set to " + e.target.value); });
+  document.getElementById("hubSemSel").addEventListener("change", e => { const s = loadSySem(); saveSySem(s.sy, e.target.value); showToast("Semester set to " + e.target.value); });
 
-  // Wire shared tab bar
-  document.querySelectorAll("#wsTabBar .ws-tab[data-tab]").forEach(btn => {
-    btn.addEventListener("click", () => { window._monFromPortal = false; go(btn.dataset.tab); });
-  });
-  // Wire top selectors
-  document.getElementById("topSySel").addEventListener("change", e => { const s = loadSySem(); saveSySem(e.target.value, s.sem); showToast("School Year set to " + e.target.value); });
-  document.getElementById("topSemSel").addEventListener("change", e => { const s = loadSySem(); saveSySem(s.sy, e.target.value); showToast("Semester set to " + e.target.value); });
-  document.getElementById("topClassSel").addEventListener("change", e => {
-    state.activeClassId = e.target.value; state.combineClasses = true;
-    if (state.screen === "roster") renderRosterView();
-    else if (state.screen === "att") renderAttendanceView();
-    else if (state.screen === "rec") renderRecitationView();
-    else if (state.screen === "gradebook") renderGradebookView();
-    else if (state.screen === "monitor") renderMonitorView();
-  });
-  document.getElementById("topTermSel").addEventListener("change", e => {
-    state.activeTerm = e.target.value;
-    if (state.screen === "att") renderAttendanceView();
-    else if (state.screen === "rec") renderRecitationView();
-    else if (state.screen === "gradebook") renderGradebookView();
-    else if (state.screen === "monitor") renderMonitorView();
-  });
-
-  // Wire Portal Student button & Branding edit buttons
-  document.getElementById("btnPortalStudent").addEventListener("click", () => {
-    window._monFromPortal = true;
-    go("monitor");
-  });
-  document.getElementById("btnMonBackPortal").addEventListener("click", () => {
-    window._monFromPortal = false;
-    go("launch");
-  });
+  // Portal Student button & Branding edit buttons
+  document.getElementById("btnPortalStudent").addEventListener("click", () => { window._monFromPortal = true; go("monitor"); });
+  document.getElementById("btnMonBackPortal").addEventListener("click", () => { window._monFromPortal = false; go("launch"); });
   document.querySelectorAll("[data-editws]").forEach(btn => {
     btn.addEventListener("click", e => { e.stopPropagation(); openWsEditModal(btn.dataset.editws); });
   });
@@ -2717,11 +2652,12 @@
     showToast("Workspace branding saved!");
   });
 
-  // Wire Monitor search & picker
+  // Monitor search & picker
   document.getElementById("monSearchInp").addEventListener("input", renderMonitorView);
   document.getElementById("monStuSel").addEventListener("change", renderMonitorView);
+  document.getElementById("monAllWsChk").addEventListener("change", renderMonitorView);
 
-  // Wire Settings actions
+  // Settings actions
   document.getElementById("setAutoSyncChk").addEventListener("change", e => {
     localStorage.setItem(AUTOSYNC_KEY, e.target.checked ? "1" : "0");
     showToast(e.target.checked ? "Auto-sync enabled." : "Auto-sync paused.");
@@ -2735,11 +2671,11 @@
     const pBtn = document.getElementById("btnPullRosters");
     if (pBtn) pBtn.click();
   });
-  document.getElementById("setSySel").addEventListener("change", e => { const s = loadSySem(); saveSySem(e.target.value, s.sem); renderTopSelectors(); showToast("Default SY saved."); });
-  document.getElementById("setSemSel").addEventListener("change", e => { const s = loadSySem(); saveSySem(s.sy, e.target.value); renderTopSelectors(); showToast("Default Semester saved."); });
+  document.getElementById("setSySel").addEventListener("change", e => { const s = loadSySem(); saveSySem(e.target.value, s.sem); renderHubSySem(); showToast("Default SY saved."); });
+  document.getElementById("setSemSel").addEventListener("change", e => { const s = loadSySem(); saveSySem(s.sy, e.target.value); renderHubSySem(); showToast("Default Semester saved."); });
   document.getElementById("btnSetExportJson").addEventListener("click", () => {
     const payload = {
-      app: "ClassSuite App", version: "1.0.1", exportedAt: new Date().toISOString(),
+      app: "ClassSuite App", version: "1.0.2", exportedAt: new Date().toISOString(),
       sySem: loadSySem(), wsMeta: loadWsMetaAll(),
       rosters: state.rosters, attRecords: state.attRecords, recRecords: state.recRecords
     };
@@ -2795,7 +2731,7 @@
     setTimeout(() => location.reload(), 700);
   });
 
-  // Wire Roster events
+  // Roster events
   document.getElementById("rosSearchInp").addEventListener("input", renderRosterView);
   document.getElementById("btnRosPushCloud").addEventListener("click", pushRostersToCloud);
   document.getElementById("btnRosAddStu").addEventListener("click", () => {
@@ -2841,8 +2777,19 @@
     showToast("Student removed from roster.");
   });
 
+  // Boot: restore Hub directly when returning from ZipScan (?screen=hub&ws=...)
   applyWsBranding();
-  init();
+  (async function bootV102() {
+    await init();
+    try {
+      const sp = new URLSearchParams(location.search);
+      if (sp.get("screen") === "hub") {
+        const ws = sp.get("ws") || localStorage.getItem("classsuite_app_last_ws") || "sct";
+        state.ws = (ws === "icsj" ? "icsj" : "sct");
+        go("hub");
+      }
+    } catch (e) {}
+  })();
 })();
 </script>
 <script>
