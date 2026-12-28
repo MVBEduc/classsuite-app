@@ -1,7 +1,7 @@
 {
-  "name": "AttendScan • Attendance & Recitation",
-  "short_name": "AttendScan",
-  "description": "Offline-first iPhone attendance and recitation barcode scanner companion synced to the Unified Grading System.",
+  "name": "ClassSuite App",
+  "short_name": "ClassSuite",
+  "description": "Offline-first ClassSuite mobile companion: Roster, Attendance, Recitation, ZipScan v1.2.8, Gradebook (read-only), and Randomizer.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

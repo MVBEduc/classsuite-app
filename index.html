@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#0f172a">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
-<title>AttendScan • Attendance &amp; Recitation</title>
+<title>ClassSuite App • Attendance &amp; Recitation</title>
 <style>
   :root {
     --bg: #f1f5f9;
@@ -219,8 +219,8 @@
   <div class="topbar-left">
     <button id="btnNavBack" class="icon-btn hidden" type="button">← Back</button>
     <div style="min-width:0;">
-      <div id="hdrTitle" class="brand-title">AttendScan</div>
-      <div id="hdrSub" class="brand-sub">Offline Attendance &amp; Recitation</div>
+      <div id="hdrTitle" class="brand-title">ClassSuite App</div>
+      <div id="hdrSub" class="brand-sub">Mobile Grading, Attendance &amp; ZipScan</div>
     </div>
   </div>
   <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
@@ -236,7 +236,7 @@
   <section id="scrLaunch">
     <div class="hero">
       <div class="emblem">🎓</div>
-      <h1>AttendScan</h1>
+      <h1>ClassSuite App</h1>
       <p>Siena College Tigaon &amp; Instituto de Caceres – San Jose</p>
     </div>
 
@@ -276,7 +276,7 @@
     </button>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      AttendScan PWA v1.0.7 • Full 2-Way Attendance & Tombstones
+      AttendScan PWA v1.0.0 • Full 2-Way Attendance & Tombstones
     </div>
   </section>
 
@@ -319,6 +319,38 @@
       <span id="badgeRecUnsynced" class="unsynced-pill clean">Synced</span>
     </button>
 
+    <button id="btnOpenRoster" class="hub-btn" type="button">
+      <div class="hub-icon">👥</div>
+      <div>
+        <div class="hub-title">Class Roster</div>
+        <div class="hub-desc">Add, edit &amp; remove students (synced to MacBook)</div>
+      </div>
+    </button>
+
+    <a href="./zipscan.html" class="hub-btn" style="text-decoration:none;color:inherit;">
+      <div class="hub-icon">📝</div>
+      <div>
+        <div class="hub-title">ZipScan (Exams)</div>
+        <div class="hub-desc">Answer-sheet camera scanner, keys &amp; Paper Review (v1.2.8)</div>
+      </div>
+    </a>
+
+    <button id="btnOpenGradebook" class="hub-btn" type="button">
+      <div class="hub-icon">📊</div>
+      <div>
+        <div class="hub-title">Gradebook <span style="font-size:0.65rem;font-weight:800;background:#e2e8f0;color:#334155;padding:2px 6px;border-radius:999px;vertical-align:middle;">READ-ONLY</span></div>
+        <div class="hub-desc">View synced recitation grades &amp; attendance summary</div>
+      </div>
+    </button>
+
+    <button id="btnOpenRandomizer" class="hub-btn" type="button">
+      <div class="hub-icon">🎲</div>
+      <div>
+        <div class="hub-title">Randomizer</div>
+        <div class="hub-desc">Pick a random student &amp; award +1 recitation point</div>
+      </div>
+    </button>
+
     <button id="btnSwitchWs" class="btn btn-outline btn-block" type="button">⇄ Switch Workspace</button>
   </section>
 
@@ -356,6 +388,8 @@
           <button id="btnAttPullSes" class="btn btn-outline btn-sm" type="button">↻ Pull Sessions</button>
           <button id="btnAttDelSes" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fca5a5;" type="button">🗑 Delete</button>
         </div>
+      </div>
+      <div style="margin-top:8px;">
         <div style="font-size:0.68rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Recorded Sessions (MacBook + iPhone)</div>
         <div id="attSessionsList" class="ses-chip-list"></div>
       </div>
@@ -617,6 +651,75 @@
       <label class="fld" for="attEditNoteInp">Note / Excuse Slip (Optional)</label>
       <input id="attEditNoteInp" type="text" placeholder="e.g., Medical certificate submitted" style="margin-bottom:12px;">
       <button id="btnAttEditSave" class="btn btn-primary btn-block" type="button">Save Changes</button>
+    </div>
+  </div>
+
+
+  <!-- SCREEN 5: CLASS ROSTER (EDITABLE) -->
+  <section id="scrRoster" class="hidden">
+    <div class="card card-tight">
+      <div class="row-between" style="margin-bottom:8px;">
+        <div>
+          <div style="font-size:0.7rem;font-weight:800;color:var(--muted);text-transform:uppercase;">Editable Class Roster</div>
+          <div id="rosActiveBanner" style="font-weight:900;font-size:0.9rem;color:var(--accent);"></div>
+        </div>
+        <button id="btnRosAddStu" class="btn btn-primary btn-sm" type="button">+ Add Student</button>
+      </div>
+      <div class="search-wrap" style="margin-bottom:8px;">
+        <input id="rosSearchInp" type="text" placeholder="Search name or ID..." autocomplete="off">
+      </div>
+      <div id="rosList"></div>
+    </div>
+    <div class="card card-tight">
+      <button id="btnRosPushCloud" class="btn btn-dark btn-block" type="button">☁ Sync Roster Changes to Cloud</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 6: GRADEBOOK (READ-ONLY) -->
+  <section id="scrGradebook" class="hidden">
+    <div class="card card-tight">
+      <div class="row-between" style="margin-bottom:6px;">
+        <div>
+          <div style="font-size:0.7rem;font-weight:800;color:var(--muted);text-transform:uppercase;">Read-Only Gradebook</div>
+          <div id="gbActiveBanner" style="font-weight:900;font-size:0.9rem;color:var(--accent);"></div>
+        </div>
+        <span style="font-size:0.68rem;font-weight:800;background:#e2e8f0;color:#334155;padding:3px 8px;border-radius:999px;">VIEW ONLY</span>
+      </div>
+      <div id="gbTableWrap" style="overflow-x:auto;"></div>
+    </div>
+  </section>
+
+  <!-- SCREEN 7: RANDOMIZER -->
+  <section id="scrRandomizer" class="hidden">
+    <div class="card card-tight" style="text-align:center;">
+      <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;">Classroom Randomizer</div>
+      <div id="randActiveBanner" style="font-weight:900;font-size:0.9rem;color:var(--accent);margin-bottom:14px;"></div>
+      <div id="randDisplay" style="min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f8fafc;border:2px dashed #cbd5e1;border-radius:16px;padding:16px;margin-bottom:14px;">
+        <div id="randPickName" style="font-size:1.35rem;font-weight:900;color:#0f172a;">Tap Pick Student</div>
+        <div id="randPickMeta" style="font-size:0.8rem;color:var(--muted);margin-top:4px;"></div>
+      </div>
+      <div class="row" style="gap:8px;">
+        <button id="btnRandPick" class="btn btn-primary" style="flex:1;" type="button">🎲 Pick Random Student</button>
+        <button id="btnRandPlus1" class="btn btn-ok" disabled type="button">+1 Pt Recitation</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODAL: ADD / EDIT STUDENT IN ROSTER -->
+  <div id="rosEditModal" class="modal-back hidden">
+    <div class="modal-sheet">
+      <div class="row-between" style="margin-bottom:8px;">
+        <h3 id="rosEditTitle" style="margin:0;font-size:1rem;">Edit Student</h3>
+        <button id="btnRosEditClose" class="btn btn-outline btn-sm" type="button">✕</button>
+      </div>
+      <label class="fld" for="rosInpName">Full Name (Last, First M.)</label>
+      <input id="rosInpName" type="text" placeholder="e.g., Dela Cruz, Juan A." style="margin-bottom:8px;">
+      <label class="fld" for="rosInpId">Student ID / LRN</label>
+      <input id="rosInpId" type="text" placeholder="e.g., 2026001234" style="margin-bottom:12px;">
+      <div class="row" style="gap:8px;">
+        <button id="btnRosSaveStu" class="btn btn-primary" style="flex:1;" type="button">Save Student</button>
+        <button id="btnRosDelStu" class="btn btn-outline" style="color:#dc2626;border-color:#fca5a5;" type="button">🗑 Delete</button>
+      </div>
     </div>
   </div>
 
@@ -1057,6 +1160,7 @@
     const idx = state.attRecords.findIndex(r => r.key === ses.key);
     if (idx >= 0) state.attRecords[idx] = ses; else state.attRecords.push(ses);
     updateHubBadges();
+    if (typeof scheduleAppAutoSync === 'function') scheduleAppAutoSync();
   }
   async function getGroupStartTime() {
     let minTs = null;
@@ -1194,7 +1298,7 @@
         `<button class="att-pill ${st === code ? "active-" + code : ""}" ${lockedNow ? "disabled" : ""} data-cid="${esc(s._classId)}" data-sid="${esc(s.id)}" data-code="${code}" type="button">${code}</button>`
       ).join("");
       const nVal = (ses && ses.notes && ses.notes[s.id]) || "";
-      return `<div class="stu-row" style="flex-direction:column;align-items:stretch;gap:6px;"><div class="row-between" style="flex-wrap:nowrap;gap:6px;"><div style="min-width:0;"><div class="stu-name">${esc(s.name)}${secTag}${autoTag}</div><div class="stu-meta">ID: ${esc(s.origId || "—")}${tStr}</div></div><div style="display:flex;align-items:center;gap:4px;flex-shrink:0;"><div class="att-pills">${pills}</div><button class="btn-edit-stu" data-ecid="${esc(s._classId)}" data-esid="${esc(s.id)}" type="button">Edit</button></div></div>${nVal ? `<div style="font-size:0.72rem;color:#475569;font-style:italic;">Note: ${esc(nVal)}</div>` : ""}<input class="note-inp" ${lockedNow ? "disabled" : ""} type="text" data-ncid="${esc(s._classId)}" data-nsid="${esc(s.id)}" value="${esc(nVal)}" placeholder="Optional note (e.g., excuse slip)"></div>`;
+      return `<div class="stu-row" style="flex-direction:column;align-items:stretch;gap:6px;"><div class="row-between" style="flex-wrap:nowrap;gap:6px;"><div style="min-width:0;"><div class="stu-name">${esc(s.name)}${secTag}${autoTag}</div><div class="stu-meta">ID: ${esc(s.origId || "—")}${tStr}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;"><div class="att-pills">${pills}</div><button class="btn-edit-stu" data-ecid="${esc(s._classId)}" data-esid="${esc(s.id)}" type="button">✎ Edit</button></div></div>${nVal ? `<div style="font-size:0.72rem;color:#475569;font-style:italic;">Note: ${esc(nVal)}</div>` : ""}<input class="note-inp" ${lockedNow ? "disabled" : ""} type="text" data-ncid="${esc(s._classId)}" data-nsid="${esc(s.id)}" value="${esc(nVal)}" placeholder="Optional note (e.g., excuse slip)"></div>`;
     }).join("") || `<div style="color:var(--muted);font-size:0.85rem;">No students in this roster.</div>`;
 
     const grpLocked = isGroupLocked(sesMap);
@@ -1541,7 +1645,7 @@
         if (unsynced || (dTs && (Number(rec.updatedAt) || 0) > dTs)) {
           protectedKeys.add(rec.key);
           if (delMap[rec.key]) delete delMap[rec.key];
-        } else if (dTs && (Number(rec.updatedAt) || 0) <= dTs) {
+        } else if (dTs && !(dTs <= 1 && (Number(rec.updatedAt) || 0) === 0) && (Number(rec.updatedAt) || 0) <= dTs) {
           await idbDelete("attendance", rec.key);
         }
       }
@@ -1629,8 +1733,12 @@
     try {
       await ensureFirebase();
       if (!state.user) { showToast("Sign in on Home screen to sync."); return; }
+      let pushedCount = 0;
       for (const c of classes) {
         const ses = await getOrCreateAttSessionFor(c.id);
+        const recCount = Object.keys(ses.records || {}).length;
+        // Do NOT resurrect a deleted empty session when tapping Sync right after Delete!
+        if (recCount === 0 && getDeletedAttMap()[ses.key]) continue;
         clearDeletedAttIds([ses.key]);
         const _curDel = getDeletedAttMap();
         await state.db.collection("users").doc(state.user.uid).collection("meta").doc("attendance_trash").set({ ids: Object.keys(_curDel), map: _curDel, updatedAt: Date.now() }, { merge: false });
@@ -1643,10 +1751,11 @@
         }, { merge: true });
         ses.syncedAt = Date.now();
         await idbPut("attendance", ses);
-        attLogSync(`OK → ${ses.key} (${Object.keys(ses.records || {}).length} student(s))`);
+        pushedCount++;
+        attLogSync(`OK → ${ses.key} (${recCount} student(s))`);
       }
       updateHubBadges(); renderAttendanceView();
-      showToast(`Synced attendance for ${classes.length} class(es)!`);
+      showToast(pushedCount ? `Synced attendance for ${pushedCount} class(es)!` : "Nothing new to push (deleted sessions kept deleted).");
     } catch (err) { attLogSync("ERROR → " + (err.message || err)); showToast("Sync error: " + (err.message || err)); }
   }
   async function syncRecitationToCloud() {
@@ -1780,6 +1889,24 @@
   }
 
 
+
+  
+  let _attEditCtx = null;
+  function openAttEditModal(stu) {
+    const ses = state.attRecords.find(r => r.key === attKey(state.ws, stu._classId, state.activeTerm, state.attDate));
+    const cur = (ses && ses.records && ses.records[stu.id]) || "";
+    const curNote = (ses && ses.notes && ses.notes[stu.id]) || "";
+    _attEditCtx = { stu, code: cur };
+    document.getElementById("attEditTitle").textContent = stu.name;
+    document.getElementById("attEditMeta").textContent = `ID: ${stu.origId || "—"} • ${state.attDate}`;
+    document.getElementById("attEditNoteInp").value = curNote;
+    document.querySelectorAll("#attEditPills .att-pill").forEach(p => {
+      const c = p.dataset.ecode;
+      p.className = "att-pill" + (c && c === cur ? " active-" + c : (!c && !cur ? " active-P" : ""));
+    });
+    document.getElementById("attEditModal").classList.remove("hidden");
+  }
+
   async function go(screen) {
     await stopCamera();
     state.screen = screen;
@@ -1788,12 +1915,15 @@
     document.getElementById("scrHub").classList.toggle("hidden", screen !== "hub");
     document.getElementById("scrAtt").classList.toggle("hidden", screen !== "att");
     document.getElementById("scrRec").classList.toggle("hidden", screen !== "rec");
+    document.getElementById("scrRoster").classList.toggle("hidden", screen !== "roster");
+    document.getElementById("scrGradebook").classList.toggle("hidden", screen !== "gradebook");
+    document.getElementById("scrRandomizer").classList.toggle("hidden", screen !== "randomizer");
     document.getElementById("btnNavBack").classList.toggle("hidden", screen === "launch");
     document.body.classList.remove("theme-sct", "theme-icsj");
     if (state.ws === "sct") document.body.classList.add("theme-sct");
     if (state.ws === "icsj") document.body.classList.add("theme-icsj");
     const hdrT = document.getElementById("hdrTitle"), hdrS = document.getElementById("hdrSub");
-    if (screen === "launch") { hdrT.textContent = "AttendScan"; hdrS.textContent = "Offline Attendance & Recitation"; }
+    if (screen === "launch") { hdrT.textContent = "ClassSuite App"; hdrS.textContent = "Mobile Grading, Attendance & ZipScan"; }
     else {
       const sName = state.ws === "icsj" ? "IC-SJ / DepEd" : "SCT-SED";
       hdrT.textContent = screen === "hub" ? sName : (screen === "att" ? `${sName} • Attendance` : `${sName} • Recitation`);
@@ -1809,6 +1939,9 @@
       document.getElementById("attTermSel").value = state.activeTerm;
       renderAttendanceView();
     }
+    if (screen === "roster") renderRosterView();
+    if (screen === "gradebook") renderGradebookView();
+    if (screen === "randomizer") renderRandomizerView();
     if (screen === "rec") {
       document.getElementById("recTermSel").innerHTML = terms.map(t => `<option value="${esc(t.key)}">${esc(t.label)}</option>`).join("");
       document.getElementById("recTermSel").value = state.activeTerm;
@@ -1916,22 +2049,7 @@
     document.getElementById("btnAttPullSes").addEventListener("click", () => pullAttendanceSessionsFromCloud(false));
     document.getElementById("btnAttDelSes").addEventListener("click", deleteActiveAttSession);
     document.getElementById("btnAttSortName").addEventListener("click", () => { state.attSortBy = "name"; renderAttendanceView(); });
-  
-  let _attEditCtx = null;
-  function openAttEditModal(stu) {
-    const ses = state.attRecords.find(r => r.key === attKey(state.ws, stu._classId, state.activeTerm, state.attDate));
-    const cur = (ses && ses.records && ses.records[stu.id]) || "";
-    const curNote = (ses && ses.notes && ses.notes[stu.id]) || "";
-    _attEditCtx = { stu, code: cur };
-    document.getElementById("attEditTitle").textContent = stu.name;
-    document.getElementById("attEditMeta").textContent = `ID: ${stu.origId || "—"} • ${state.attDate}`;
-    document.getElementById("attEditNoteInp").value = curNote;
-    document.querySelectorAll("#attEditPills .att-pill").forEach(p => {
-      const c = p.dataset.ecode;
-      p.className = "att-pill" + (c && c === cur ? " active-" + c : (!c && !cur ? " active-P" : ""));
-    });
-    document.getElementById("attEditModal").classList.remove("hidden");
-  }
+
   document.querySelectorAll("#attEditPills .att-pill").forEach(p => {
     p.addEventListener("click", () => {
       if (!_attEditCtx) return;
@@ -2089,6 +2207,173 @@
     bindEvents(); updateAuthUi();
     if (navigator.onLine) ensureFirebase().catch(() => {});
   }
+
+  /* ===================================================================== */
+  /* NEW CLASSSUITE MOBILE TABS: ROSTER, GRADEBOOK (RO), RANDOMIZER        */
+  /* ===================================================================== */
+  let _rosEditTarget = null;
+  let _randPicked = null;
+  let _csAutoTimer = null;
+
+  function scheduleAppAutoSync() {
+    if (!navigator.onLine || !state.user) return;
+    clearTimeout(_csAutoTimer);
+    const pill = document.getElementById("netPill");
+    if (pill) { pill.textContent = "● Pending..."; pill.className = "status-pill"; }
+    _csAutoTimer = setTimeout(async () => {
+      try {
+        if (pill) pill.textContent = "↻ Syncing...";
+        if (state.screen === "att") await syncAttendanceToCloud();
+        if (state.screen === "rec") await syncRecitationToCloud();
+        if (pill) { pill.textContent = "● Online • Synced"; pill.className = "status-pill online"; }
+      } catch (e) {
+        if (pill) pill.textContent = "● Sync pending";
+      }
+    }, 3000);
+  }
+
+  function renderRosterView() {
+    document.getElementById("rosActiveBanner").textContent = activeGroupLabel();
+    const q = (document.getElementById("rosSearchInp").value || "").trim().toLowerCase();
+    const stus = getActiveStudents().filter(s => !q || String(s.name || "").toLowerCase().includes(q) || String(s.origId || "").toLowerCase().includes(q));
+    const wrap = document.getElementById("rosList");
+    wrap.innerHTML = stus.map(s => `
+      <div class="stu-row">
+        <div style="min-width:0;">
+          <div class="stu-name">${esc(s.name)}</div>
+          <div class="stu-meta">ID: ${esc(s.origId || "—")}${s._secTag ? " • " + esc(s._secTag) : ""}</div>
+        </div>
+        <button class="btn-edit-stu ros-edit-btn" data-rcid="${esc(s._classId)}" data-rsid="${esc(s.id)}" type="button">✎ Edit</button>
+      </div>
+    `).join("") || `<div style="color:var(--muted);font-size:0.84rem;padding:8px 0;">No students found.</div>`;
+    wrap.querySelectorAll(".ros-edit-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cls = getClassById(btn.dataset.rcid);
+        const stu = cls && (cls.students || []).find(x => x.id === btn.dataset.rsid);
+        if (!cls || !stu) return;
+        _rosEditTarget = { classId: cls.id, stuId: stu.id };
+        document.getElementById("rosEditTitle").textContent = "Edit Student";
+        document.getElementById("rosInpName").value = stu.name || "";
+        document.getElementById("rosInpId").value = stu.origId || "";
+        document.getElementById("btnRosDelStu").classList.remove("hidden");
+        document.getElementById("rosEditModal").classList.remove("hidden");
+      });
+    });
+  }
+
+  async function pushRostersToCloud() {
+    if (!navigator.onLine || !state.user) { showToast("Sign in online on Home to sync roster changes."); return; }
+    try {
+      await ensureFirebase();
+      await state.db.collection("users").doc(state.user.uid).collection("meta").doc("rosters").set({
+        classes: state.rosters, updatedAt: Date.now()
+      }, { merge: true });
+      showToast("Roster changes synced to Cloud!");
+    } catch (e) { showToast("Roster sync error: " + (e.message || e)); }
+  }
+
+  function renderGradebookView() {
+    document.getElementById("gbActiveBanner").textContent = activeGroupLabel();
+    const stus = getActiveStudents();
+    const rows = stus.map(s => {
+      const rec = state.recRecords.find(r => r.key === recKey(state.ws, s._classId, state.activeTerm));
+      const pts = (rec && rec.points && Number(rec.points[s.id])) || 0;
+      const recScore = pts <= 0 ? 75 : Math.min(100, pts + 80);
+      const myAtt = state.attRecords.filter(a => a.school === state.ws && a.classId === s._classId && a.term === state.activeTerm);
+      let p = 0, l = 0, a = 0;
+      myAtt.forEach(ses => {
+        const c = (ses.records && ses.records[s.id]) || "";
+        if (c === "P") p++; else if (c === "L" || c === "LE") l++; else if (c === "A" || c === "AE") a++;
+      });
+      return `<tr>
+        <td style="padding:7px 8px;border-bottom:1px solid #f1f5f9;"><strong>${esc(s.name)}</strong></td>
+        <td style="padding:7px 8px;border-bottom:1px solid #f1f5f9;text-align:center;">${pts}</td>
+        <td style="padding:7px 8px;border-bottom:1px solid #f1f5f9;text-align:center;font-weight:900;">${recScore}</td>
+        <td style="padding:7px 8px;border-bottom:1px solid #f1f5f9;text-align:center;font-size:0.74rem;">${p}P / ${l}L / ${a}A</td>
+      </tr>`;
+    }).join("");
+    document.getElementById("gbTableWrap").innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:0.8rem;">
+      <thead><tr style="background:#f8fafc;color:#64748b;font-size:0.7rem;text-transform:uppercase;">
+        <th style="padding:7px 8px;text-align:left;">Student</th>
+        <th style="padding:7px 8px;text-align:center;">Rec Pts</th>
+        <th style="padding:7px 8px;text-align:center;">Rec Grade</th>
+        <th style="padding:7px 8px;text-align:center;">Attendance</th>
+      </tr></thead>
+      <tbody>${rows || `<tr><td colspan="4" style="padding:12px;text-align:center;color:var(--muted);">No students yet.</td></tr>`}</tbody>
+    </table>`;
+  }
+
+  function renderRandomizerView() {
+    document.getElementById("randActiveBanner").textContent = activeGroupLabel();
+    _randPicked = null;
+    document.getElementById("randPickName").textContent = "Tap Pick Student";
+    document.getElementById("randPickMeta").textContent = "";
+    document.getElementById("btnRandPlus1").disabled = true;
+  }
+
+  document.getElementById("btnOpenRoster").addEventListener("click", () => go("roster"));
+  document.getElementById("btnOpenGradebook").addEventListener("click", () => go("gradebook"));
+  document.getElementById("btnOpenRandomizer").addEventListener("click", () => go("randomizer"));
+  document.getElementById("rosSearchInp").addEventListener("input", renderRosterView);
+  document.getElementById("btnRosPushCloud").addEventListener("click", pushRostersToCloud);
+  document.getElementById("btnRosAddStu").addEventListener("click", () => {
+    const classes = getActiveClasses();
+    if (!classes.length) { showToast("Select a class roster first."); return; }
+    _rosEditTarget = { classId: classes[0].id, stuId: null };
+    document.getElementById("rosEditTitle").textContent = "Add Student";
+    document.getElementById("rosInpName").value = "";
+    document.getElementById("rosInpId").value = "";
+    document.getElementById("btnRosDelStu").classList.add("hidden");
+    document.getElementById("rosEditModal").classList.remove("hidden");
+  });
+  document.getElementById("btnRosEditClose").addEventListener("click", () => document.getElementById("rosEditModal").classList.add("hidden"));
+  document.getElementById("btnRosSaveStu").addEventListener("click", async () => {
+    if (!_rosEditTarget) return;
+    const nm = document.getElementById("rosInpName").value.trim();
+    const oid = document.getElementById("rosInpId").value.trim();
+    if (!nm) { showToast("Please enter a student name."); return; }
+    const cls = getClassById(_rosEditTarget.classId);
+    if (!cls) return;
+    cls.students = Array.isArray(cls.students) ? cls.students : [];
+    const digits = oid.replace(/[^0-9]/g, "");
+    if (_rosEditTarget.stuId) {
+      const s = cls.students.find(x => x.id === _rosEditTarget.stuId);
+      if (s) { s.name = nm; s.origId = oid; s.lrn12 = digits; s.id10 = digits ? digits.slice(-10).padStart(10, "0") : ""; }
+    } else {
+      cls.students.push({ id: "stu_" + Date.now(), name: nm, origId: oid, lrn12: digits, id10: digits ? digits.slice(-10).padStart(10, "0") : "" });
+    }
+    await idbPut("rosters", cls);
+    document.getElementById("rosEditModal").classList.add("hidden");
+    renderRosterView();
+    showToast("Student saved locally.");
+  });
+  document.getElementById("btnRosDelStu").addEventListener("click", async () => {
+    if (!_rosEditTarget || !_rosEditTarget.stuId) return;
+    if (!confirm("Delete this student from the class roster? This will remove them from this device until re-synced.")) return;
+    const cls = getClassById(_rosEditTarget.classId);
+    if (!cls) return;
+    cls.students = (cls.students || []).filter(x => x.id !== _rosEditTarget.stuId);
+    await idbPut("rosters", cls);
+    document.getElementById("rosEditModal").classList.add("hidden");
+    renderRosterView();
+    showToast("Student removed from roster.");
+  });
+  document.getElementById("btnRandPick").addEventListener("click", () => {
+    const stus = getActiveStudents();
+    if (!stus.length) { showToast("No students in active class."); return; }
+    const pick = stus[Math.floor(Math.random() * stus.length)];
+    _randPicked = pick;
+    document.getElementById("randPickName").textContent = pick.name;
+    document.getElementById("randPickMeta").textContent = `ID: ${pick.origId || "—"}${pick._secTag ? " • " + pick._secTag : ""}`;
+    document.getElementById("btnRandPlus1").disabled = false;
+  });
+  document.getElementById("btnRandPlus1").addEventListener("click", async () => {
+    if (!_randPicked) return;
+    await awardRecitation(_randPicked, 1, false);
+    showToast(`+1 pt awarded to ${_randPicked.name}!`);
+    scheduleAppAutoSync();
+  });
+
   init();
 })();
 </script>
