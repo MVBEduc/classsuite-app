@@ -154,11 +154,11 @@
   .sec-tag { display: inline-block; font-size: 0.64rem; font-weight: 800; padding: 1px 6px; border-radius: 5px; background: #e2e8f0; color: #334155; margin-left: 4px; vertical-align: middle; }
   .att-pills { display: flex; gap: 4px; flex-shrink: 0; }
   .att-pill { border: 1.5px solid #cbd5e1; background: #fff; color: #334155; border-radius: 8px; padding: 6px 8px; font-size: 0.73rem; font-weight: 900; cursor: pointer; min-width: 33px; text-align: center; }
-  .att-pill.active-P { background: #059669; color: #fff; border-color: #059669; }
-  .att-pill.active-L { background: #d97706; color: #fff; border-color: #d97706; }
-  .att-pill.active-LE { background: #0284c7; color: #fff; border-color: #0284c7; }
-  .att-pill.active-A { background: #dc2626; color: #fff; border-color: #dc2626; }
-  .att-pill.active-AE { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+  .att-pill.active-P { background: #dcfce7; color: #15803d; border-color: #86efac; }
+  .att-pill.active-A { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+  .att-pill.active-AE { background: #ffedd5; color: #c2410c; border-color: #fdba74; }
+  .att-pill.active-L { background: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+  .att-pill.active-LE { background: #fef9c3; color: #a16207; border-color: #fde047; }
   .auto-tag { display: inline-block; font-size: 0.62rem; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: #fee2e2; color: #b91c1c; margin-left: 5px; }
 
   table.totals { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
@@ -211,7 +211,7 @@
   .rec-search-compact .search-wrap input { padding: 9px 34px 9px 11px; font-size: 0.88rem; }
 
 
-  /* ClassSuite App v1.0.6 additions (preserves exact v1.0.0 Hub card layout) */
+  /* ClassSuite App v1.0.7 additions (preserves exact v1.0.0 Hub card layout) */
   .ws-card-wrap { position: relative; margin-bottom: 10px; }
   .ws-card-wrap .ws-card { margin-bottom: 0; padding-right: 52px; }
   .ws-edit-fab {
@@ -301,7 +301,7 @@
     </div>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      ClassSuite App v1.0.6 • ZipScan v1.2.8 Integrated
+      ClassSuite App v1.0.7 • ZipScan v1.2.8 Integrated
     </div>
   </section>
 
@@ -780,7 +780,7 @@
     <div class="card card-tight">
       <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">App Info &amp; Maintenance</div>
       <div style="font-size:0.8rem;color:#334155;margin-bottom:10px;">
-        <strong>ClassSuite App v1.0.6</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
+        <strong>ClassSuite App v1.0.7</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
         <span style="font-size:0.72rem;color:var(--muted);">6-card mobile Hub • Offline-ready PWA</span>
       </div>
       <div class="row" style="gap:8px;">
@@ -1012,6 +1012,12 @@
     const rawSec = classSection(c);
     const sec = rawSec && !base.toLowerCase().includes(rawSec.toLowerCase()) ? ` (${rawSec})` : "";
     return `${base}${sec}`;
+  }
+  function webClassLabel(c) {
+    if (!c) return "";
+    const code = String(c.subjectCode || c.name || "Class").trim();
+    const sec = classSection(c);
+    return (sec && !code.toLowerCase().includes(sec.toLowerCase())) ? `${code} (${sec})` : code;
   }
 
   /* Match MacBook Unified App getCombinedClasses logic (same schoolYear, semester, subjectCode, day, time) */
@@ -1496,6 +1502,7 @@
     const idx = state.recRecords.findIndex(r => r.key === rec.key);
     if (idx >= 0) state.recRecords[idx] = rec; else state.recRecords.push(rec);
     updateHubBadges();
+    if (typeof scheduleAppAutoSync === "function") scheduleAppAutoSync();
   }
   async function awardRecitation(stu, pts, isScan) {
     pushUndoSnapshot();
@@ -1749,6 +1756,7 @@
         .sort((a, b) => classDisplayName(a).localeCompare(classDisplayName(b)));
       updateAuthUi();
       await pullAttendanceSessionsFromCloud(true);
+      await pullRecitationRecordsFromCloud(true);
       await pullGradesFromCloud(true);
       if (state.screen === "hub") { renderHubSySem(); renderHubControls(); }
       else if (state.screen === "roster") renderRosterView();
@@ -1877,8 +1885,10 @@
         await state.db.collection("users").doc(state.user.uid).collection("meta").doc("attendance_trash").set({ ids: Object.keys(_curDel), map: _curDel, updatedAt: Date.now() }, { merge: false });
         const _nowTs = Date.now();
         ses.updatedAt = _nowTs;
+        const _clsLabel = webClassLabel(c) || ses.className || "";
+        ses.className = _clsLabel;
         await state.db.collection("users").doc(state.user.uid).collection("attendance_sessions").doc(ses.key).set({
-          key: ses.key, school: ses.school, classId: ses.classId, className: ses.className,
+          key: ses.key, school: ses.school, classId: ses.classId, className: _clsLabel,
           term: ses.term, date: ses.date, startTime: ses.startTime || null, locked: !!ses.locked,
           topic: ses.topic || "", notes: ses.notes || {}, records: ses.records || {}, timestamps: ses.timestamps || {}, autoMarked: ses.autoMarked || {}, updatedAt: _nowTs
         }, { merge: true });
@@ -1922,6 +1932,53 @@
     } catch (err) { logSync("Sync error: " + (err.message || err)); showToast("Sync error: " + (err.message || err)); }
   }
 
+  async function pullRecitationRecordsFromCloud(silent) {
+    try {
+      await ensureFirebase();
+      if (!state.user) return 0;
+      const userRef = state.db.collection("users").doc(state.user.uid);
+      const snap = await userRef.collection("recitation_records").get();
+      let pulled = 0;
+      for (const doc of snap.docs) {
+        const d = doc.data() || {};
+        const k = d.key || doc.id;
+        if (!k) continue;
+        const rUpd = Number(d.updatedAt) || 0;
+        const local = await idbGet("recitation", k);
+        const localUnsynced = local && (Number(local.updatedAt) || 0) > (Number(local.syncedAt) || 0);
+        if (localUnsynced && (Number(local.updatedAt) || 0) > rUpd) continue;
+        if (!local || rUpd >= (Number(local.updatedAt) || 0)) {
+          const recObj = {
+            key: k,
+            school: d.school || (k.startsWith("icsj__") ? "icsj" : "sct"),
+            classId: d.classId || "",
+            className: d.className || "",
+            term: d.term || "prelim",
+            points: d.points || {},
+            computedGrades: d.computedGrades || {},
+            icsjCrit: d.icsjCrit || "ptAff",
+            icsjCol: d.icsjCol || 0,
+            updatedAt: rUpd || Date.now(),
+            syncedAt: Date.now()
+          };
+          await idbPut("recitation", recObj);
+          const idx = state.recRecords.findIndex(r => r.key === k);
+          if (idx >= 0) state.recRecords[idx] = recObj; else state.recRecords.push(recObj);
+          pulled++;
+        }
+      }
+      if (pulled > 0) {
+        updateHubBadges();
+        if (state.screen === "rec") renderRecitationView();
+      }
+      if (!silent) showToast(`Pulled ${pulled} recitation record(s).`);
+      return pulled;
+    } catch (e) {
+      if (!silent) showToast("Recitation pull error: " + (e.message || e));
+      return 0;
+    }
+  }
+
   /* ===================================================================== */
   /* NAVIGATION & HUB                                                      */
   /* ===================================================================== */
@@ -1943,10 +2000,20 @@
           `<option value="${esc(c.id)}">${esc(classDisplayName(c))} • ${(c.students || []).length} stu${c.schedule ? " • " + esc(c.schedule) : ""}</option>`).join("")
       : `<option value="">No rosters yet — Pull Live Rosters on Home</option>`;
     tSel.innerHTML = terms.map(t => `<option value="${esc(t.key)}">${esc(t.label)}</option>`).join("");
+    if (!state.activeClassId) {
+      try { const savedCls = localStorage.getItem("classsuite_app_last_cls_" + state.ws); if (savedCls && classes.some(c => c.id === savedCls)) state.activeClassId = savedCls; } catch (e) {}
+    }
+    if (!state.activeTerm) {
+      try { const savedT = localStorage.getItem("classsuite_app_last_term_" + state.ws); if (savedT && terms.some(t => t.key === savedT)) state.activeTerm = savedT; } catch (e) {}
+    }
     if (classes.some(c => c.id === state.activeClassId)) cSel.value = state.activeClassId;
     else if (classes.length === 1) { cSel.value = classes[0].id; state.activeClassId = classes[0].id; }
     const useT = terms.some(t => t.key === state.activeTerm) ? state.activeTerm : terms[0].key;
     tSel.value = useT; state.activeTerm = useT;
+    try {
+      if (state.activeClassId) localStorage.setItem("classsuite_app_last_cls_" + state.ws, state.activeClassId);
+      localStorage.setItem("classsuite_app_last_term_" + state.ws, state.activeTerm);
+    } catch (e) {}
 
     const base = getClassById(state.activeClassId);
     const matches = base ? getMatchingCombinedClasses(base) : [];
@@ -2108,8 +2175,16 @@
     }));
     document.getElementById("btnNavBack").addEventListener("click", () => go(state.screen === "hub" ? "launch" : "hub"));
     document.getElementById("btnSwitchWs").addEventListener("click", () => go("launch"));
-    document.getElementById("hubClassSel").addEventListener("change", e => { state.activeClassId = e.target.value; state.combineClasses = true; renderHubControls(); });
-    document.getElementById("hubTermSel").addEventListener("change", e => { state.activeTerm = e.target.value; });
+    document.getElementById("hubClassSel").addEventListener("change", e => {
+      state.activeClassId = e.target.value;
+      state.combineClasses = true;
+      try { localStorage.setItem("classsuite_app_last_cls_" + state.ws, state.activeClassId || ""); } catch (err) {}
+      renderHubControls();
+    });
+    document.getElementById("hubTermSel").addEventListener("change", e => {
+      state.activeTerm = e.target.value;
+      try { localStorage.setItem("classsuite_app_last_term_" + state.ws, state.activeTerm || ""); } catch (err) {}
+    });
     document.getElementById("hubCombChk").addEventListener("change", e => { state.combineClasses = e.target.checked; renderHubControls(); });
     document.getElementById("btnOpenAtt").addEventListener("click", () => go("att"));
     document.getElementById("btnOpenRec").addEventListener("click", () => go("rec"));
@@ -2368,23 +2443,109 @@
   let _randPicked = null;
   let _csAutoTimer = null;
 
+  let _csSyncBusy = false;
+  async function runSeamlessCloudSync(silent) {
+    if (_csSyncBusy) return;
+    if (localStorage.getItem("classsuite_app_autosync_v1") === "0" && silent) return;
+    if (!navigator.onLine) {
+      const pill = document.getElementById("netPill");
+      if (pill) { pill.textContent = "● Offline"; pill.className = "status-pill offline"; }
+      return;
+    }
+    try {
+      await ensureFirebase();
+      if (!state.user) return;
+    } catch (e) { return; }
+    _csSyncBusy = true;
+    const pill = document.getElementById("netPill");
+    if (pill) { pill.textContent = "↻ Syncing..."; pill.className = "status-pill"; }
+    try {
+      const userRef = state.db.collection("users").doc(state.user.uid);
+      // 1. Push ALL unsynced attendance sessions across every class/term
+      const allAtt = await idbGetAll("attendance");
+      let attPushed = 0;
+      for (const ses of allAtt) {
+        if (!ses || !ses.key) continue;
+        if ((Number(ses.updatedAt) || 0) <= (Number(ses.syncedAt) || 0)) continue;
+        const recCount = Object.keys(ses.records || {}).length;
+        if (recCount === 0) continue;
+        const clsObj = getClassById(ses.classId);
+        const clsLabel = webClassLabel(clsObj) || ses.className || "";
+        const _now = Date.now();
+        await userRef.collection("attendance_sessions").doc(ses.key).set({
+          key: ses.key, school: ses.school || "sct", classId: ses.classId, className: clsLabel,
+          schoolYear: (clsObj && clsObj.schoolYear) || "", semester: (clsObj && clsObj.semester) || "",
+          term: ses.term, date: ses.date, startTime: ses.startTime || null, locked: !!ses.locked,
+          topic: ses.topic || "", notes: ses.notes || {}, records: ses.records || {},
+          timestamps: ses.timestamps || {}, autoMarked: ses.autoMarked || {}, updatedAt: _now
+        }, { merge: true });
+        ses.className = clsLabel;
+        ses.syncedAt = _now;
+        ses.updatedAt = _now;
+        await idbPut("attendance", ses);
+        const idx = state.attRecords.findIndex(r => r.key === ses.key);
+        if (idx >= 0) state.attRecords[idx] = ses; else state.attRecords.push(ses);
+        attPushed++;
+      }
+      // 2. Push ALL unsynced recitation records across every class/term
+      const allRec = await idbGetAll("recitation");
+      let recPushed = 0;
+      for (const rec of allRec) {
+        if (!rec || !rec.key) continue;
+        if ((Number(rec.updatedAt) || 0) <= (Number(rec.syncedAt) || 0)) continue;
+        const clsObj = getClassById(rec.classId);
+        const finalPoints = {}, computedGrades = {};
+        const stuList = (clsObj && Array.isArray(clsObj.students)) ? clsObj.students : Object.keys(rec.points || {}).map(id => ({ id }));
+        for (const s of stuList) {
+          const pts = Number((rec.points || {})[s.id]) || 0;
+          finalPoints[s.id] = pts;
+          computedGrades[s.id] = computeRecGrade(pts);
+        }
+        const _now = Date.now();
+        await userRef.collection("recitation_records").doc(rec.key).set({
+          key: rec.key, school: rec.school || "sct", classId: rec.classId,
+          className: webClassLabel(clsObj) || rec.className || "",
+          term: rec.term, points: finalPoints, computedGrades,
+          icsjCrit: rec.icsjCrit || "ptAff", icsjCol: rec.icsjCol || 0, updatedAt: _now
+        }, { merge: true });
+        rec.syncedAt = _now;
+        rec.updatedAt = _now;
+        await idbPut("recitation", rec);
+        const idx = state.recRecords.findIndex(r => r.key === rec.key);
+        if (idx >= 0) state.recRecords[idx] = rec; else state.recRecords.push(rec);
+        recPushed++;
+      }
+      // 3. Pull latest attendance, recitation, and read-only Web grades snapshot
+      await pullAttendanceSessionsFromCloud(true);
+      await pullRecitationRecordsFromCloud(true);
+      await pullGradesFromCloud(true);
+      updateHubBadges();
+      if (state.screen === "att") renderAttendanceView();
+      else if (state.screen === "rec") renderRecitationView();
+      else if (state.screen === "monitor") renderMonitorView();
+      const tStr = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      if (pill) { pill.textContent = "● Synced " + tStr; pill.className = "status-pill online"; }
+      if (!silent) showToast(`Synced! Pushed ${attPushed} att, ${recPushed} rec.`);
+    } catch (e) {
+      if (pill) { pill.textContent = "● Sync pending"; pill.className = "status-pill"; }
+    } finally {
+      _csSyncBusy = false;
+    }
+  }
   function scheduleAppAutoSync() {
     if (localStorage.getItem("classsuite_app_autosync_v1") === "0") return;
-    if (!navigator.onLine || !state.user) return;
+    if (!navigator.onLine) return;
     clearTimeout(_csAutoTimer);
     const pill = document.getElementById("netPill");
     if (pill) { pill.textContent = "● Pending..."; pill.className = "status-pill"; }
-    _csAutoTimer = setTimeout(async () => {
-      try {
-        if (pill) pill.textContent = "↻ Syncing...";
-        if (state.screen === "att") await syncAttendanceToCloud();
-        if (state.screen === "rec") await syncRecitationToCloud();
-        if (pill) { pill.textContent = "● Online • Synced"; pill.className = "status-pill online"; }
-      } catch (e) {
-        if (pill) pill.textContent = "● Sync pending";
-      }
-    }, 3000);
+    _csAutoTimer = setTimeout(() => { runSeamlessCloudSync(true); }, 2000);
   }
+  window.addEventListener("online", () => { if (localStorage.getItem("classsuite_app_autosync_v1") !== "0") runSeamlessCloudSync(true); });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && navigator.onLine && localStorage.getItem("classsuite_app_autosync_v1") !== "0") {
+      runSeamlessCloudSync(true);
+    }
+  });
 
   function renderRosterView() {
     document.getElementById("rosActiveBanner").textContent = activeGroupLabel();
@@ -2426,7 +2587,7 @@
     } catch (e) { showToast("Roster sync error: " + (e.message || e)); }
   }
 
-  // ClassSuite App v1.0.6 — Exact v1.0.0 Hub Layout (6 Cards) + SY/Sem Filter + Student Monitor (Web Grades) + Settings
+  // ClassSuite App v1.0.7 — Exact v1.0.0 Hub Layout (6 Cards) + SY/Sem Filter + Student Monitor (Web Grades) + Settings
   const WS_META_KEY = "classsuite_app_ws_meta_v1";
   const SYSEM_KEY = "classsuite_app_sysem_v1";
   const AUTOSYNC_KEY = "classsuite_app_autosync_v1";
@@ -2835,9 +2996,20 @@
       if (sp.get("screen") === "hub") {
         const ws = sp.get("ws") || localStorage.getItem("classsuite_app_last_ws") || "sct";
         state.ws = (ws === "icsj" ? "icsj" : "sct");
+        try {
+          const savedCls = localStorage.getItem("classsuite_app_last_cls_" + state.ws);
+          if (savedCls) state.activeClassId = savedCls;
+          const savedTerm = localStorage.getItem("classsuite_app_last_term_" + state.ws);
+          if (savedTerm) state.activeTerm = savedTerm;
+        } catch (err) {}
         go("hub");
       }
     } catch (e) {}
+    setTimeout(() => {
+      if (navigator.onLine && localStorage.getItem("classsuite_app_autosync_v1") !== "0") {
+        runSeamlessCloudSync(true);
+      }
+    }, 1500);
   })();
 })();
 </script>
