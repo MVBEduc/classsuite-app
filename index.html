@@ -211,7 +211,7 @@
   .rec-search-compact .search-wrap input { padding: 9px 34px 9px 11px; font-size: 0.88rem; }
 
 
-  /* ClassSuite App v1.0.3 additions (preserves exact v1.0.0 Hub card layout) */
+  /* ClassSuite App v1.0.4 additions (preserves exact v1.0.0 Hub card layout) */
   .ws-card-wrap { position: relative; margin-bottom: 10px; }
   .ws-card-wrap .ws-card { margin-bottom: 0; padding-right: 52px; }
   .ws-edit-fab {
@@ -301,7 +301,7 @@
     </div>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      ClassSuite App v1.0.3 • ZipScan v1.2.8 Integrated
+      ClassSuite App v1.0.4 • ZipScan v1.2.8 Integrated
     </div>
   </section>
 
@@ -780,7 +780,7 @@
     <div class="card card-tight">
       <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">App Info &amp; Maintenance</div>
       <div style="font-size:0.8rem;color:#334155;margin-bottom:10px;">
-        <strong>ClassSuite App v1.0.3</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
+        <strong>ClassSuite App v1.0.4</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
         <span style="font-size:0.72rem;color:var(--muted);">6-card mobile Hub • Offline-ready PWA</span>
       </div>
       <div class="row" style="gap:8px;">
@@ -982,17 +982,21 @@
       ? [{ key: "0", label: "Term 1" }, { key: "1", label: "Term 2" }, { key: "2", label: "Term 3" }]
       : [{ key: "prelim", label: "Prelim" }, { key: "midterm", label: "Midterm" }, { key: "final", label: "Final" }];
   }
+  function normSySem(v) {
+    return String(v || "").replace(/[\u2013\u2014]/g, "-").trim().toLowerCase();
+  }
   function getWsClasses(ws) {
-    const all = state.rosters.filter(c => (c.school || "sct") === ws);
+    const all = state.rosters.filter(c => c && (c.school || "sct") === ws && c.id !== "cls_g10_mark" && String(c.name || "").trim().toLowerCase() !== "grade 10 - st. mark");
     const { sy, sem } = loadSySem();
-    const filtered = all.filter(c => {
-      const cSy = String(c.schoolYear || "").trim();
-      const cSem = String(c.semester || "").trim();
-      if (sy && cSy && cSy !== sy) return false;
-      if (sem && cSem && cSem !== sem) return false;
+    const nSy = normSySem(sy), nSem = normSySem(sem);
+    if ((!nSy || nSy === "all") && (!nSem || nSem === "all")) return all;
+    return all.filter(c => {
+      const cSy = normSySem(c.schoolYear);
+      const cSem = normSySem(c.semester);
+      if (nSy && nSy !== "all" && cSy && cSy !== nSy) return false;
+      if (nSem && nSem !== "all" && cSem && cSem !== nSem) return false;
       return true;
     });
-    return filtered;
   }
   /* Format readable label showing Subject + Section/Major + Schedule */
   function classDisplayName(c) {
@@ -1728,11 +1732,22 @@
       if (!snap.exists || !Array.isArray(snap.data().classes)) { showToast("No rosters found. Sync from MacBook first."); return; }
       const remote = snap.data().classes;
       await idbClear("rosters");
-      for (const c of remote) if (c && c.id) await idbPut("rosters", c);
-      state.rosters = (await idbGetAll("rosters")).sort((a, b) => classDisplayName(a).localeCompare(classDisplayName(b)));
+      for (const c of remote) {
+        if (c && c.id && c.id !== "cls_g10_mark" && String(c.name || "").trim().toLowerCase() !== "grade 10 - st. mark") {
+          await idbPut("rosters", c);
+        }
+      }
+      state.rosters = (await idbGetAll("rosters"))
+        .filter(c => c && c.id !== "cls_g10_mark" && String(c.name || "").trim().toLowerCase() !== "grade 10 - st. mark")
+        .sort((a, b) => classDisplayName(a).localeCompare(classDisplayName(b)));
       updateAuthUi();
       await pullAttendanceSessionsFromCloud(true);
-      showToast(`Pulled ${remote.length} class roster(s) & synced attendance sessions!`);
+      await pullGradesFromCloud(true);
+      if (state.screen === "hub") { renderHubSySem(); renderHubControls(); }
+      else if (state.screen === "roster") renderRosterView();
+      else if (state.screen === "att") renderAttendanceView();
+      else if (state.screen === "monitor") renderMonitorView();
+      showToast(`Pulled ${state.rosters.length} roster(s), attendance & Web grades!`);
     } catch (err) { showToast("Pull failed: " + (err.message || err)); }
   }
   
@@ -2403,7 +2418,7 @@
     } catch (e) { showToast("Roster sync error: " + (e.message || e)); }
   }
 
-  // ClassSuite App v1.0.3 — Exact v1.0.0 Hub Layout (6 Cards) + SY/Sem Filter + Student Monitor (Web Grades) + Settings
+  // ClassSuite App v1.0.4 — Exact v1.0.0 Hub Layout (6 Cards) + SY/Sem Filter + Student Monitor (Web Grades) + Settings
   const WS_META_KEY = "classsuite_app_ws_meta_v1";
   const SYSEM_KEY = "classsuite_app_sysem_v1";
   const AUTOSYNC_KEY = "classsuite_app_autosync_v1";
@@ -2454,27 +2469,61 @@
   function loadSySem() {
     try {
       const o = JSON.parse(localStorage.getItem(SYSEM_KEY) || "{}") || {};
-      return { sy: o.sy || "2026-2027", sem: o.sem || "1st Semester" };
-    } catch (e) { return { sy: "2026-2027", sem: "1st Semester" }; }
+      return { sy: (o.sy !== undefined ? o.sy : "ALL"), sem: (o.sem !== undefined ? o.sem : "ALL") };
+    } catch (e) { return { sy: "ALL", sem: "ALL" }; }
   }
   function saveSySem(sy, sem) {
-    try { localStorage.setItem(SYSEM_KEY, JSON.stringify({ sy, sem })); } catch (e) {}
+    try { localStorage.setItem(SYSEM_KEY, JSON.stringify({ sy: sy || "ALL", sem: sem || "ALL" })); } catch (e) {}
+  }
+  function getAvailableSySem(ws) {
+    const sys = new Set(), sems = new Set();
+    const srcR = (state.rosters || []).filter(c => !ws || (c.school || "sct") === ws);
+    srcR.forEach(c => {
+      if (c.schoolYear && String(c.schoolYear).trim()) sys.add(String(c.schoolYear).trim());
+      if (c.semester && String(c.semester).trim()) sems.add(String(c.semester).trim());
+    });
+    (state.attRecords || []).filter(a => !ws || (a.school || "sct") === ws).forEach(a => {
+      if (a.schoolYear && String(a.schoolYear).trim()) sys.add(String(a.schoolYear).trim());
+      if (a.semester && String(a.semester).trim()) sems.add(String(a.semester).trim());
+    });
+    return {
+      sys: Array.from(sys).sort().reverse(),
+      sems: Array.from(sems).sort()
+    };
   }
   function matchesActiveSySem(rec, clsGetter) {
     const { sy, sem } = loadSySem();
+    const nSy = normSySem(sy), nSem = normSySem(sem);
     const cls = typeof clsGetter === "function" ? clsGetter(rec) : null;
-    const rSy = String((rec && rec.schoolYear) || (cls && cls.schoolYear) || "").trim();
-    const rSem = String((rec && rec.semester) || (cls && cls.semester) || "").trim();
-    if (sy && rSy && rSy !== sy) return false;
-    if (sem && rSem && rSem !== sem) return false;
+    const rSy = normSySem((rec && rec.schoolYear) || (cls && cls.schoolYear) || "");
+    const rSem = normSySem((rec && rec.semester) || (cls && cls.semester) || "");
+    if (nSy && nSy !== "all" && rSy && rSy !== nSy) return false;
+    if (nSem && nSem !== "all" && rSem && rSem !== nSem) return false;
     return true;
   }
   function renderHubSySem() {
-    const { sy, sem } = loadSySem();
+    const { sys, sems } = getAvailableSySem(state.ws);
+    const allSys = sys.length ? sys : SY_OPTIONS;
+    const allSems = sems.length ? sems : SEM_OPTIONS;
+    let { sy, sem } = loadSySem();
+    if (sy && normSySem(sy) !== "all" && sys.length && !sys.some(v => normSySem(v) === normSySem(sy))) {
+      sy = "ALL";
+      saveSySem(sy, sem);
+    }
+    if (sem && normSySem(sem) !== "all" && sems.length && !sems.some(v => normSySem(v) === normSySem(sem))) {
+      sem = "ALL";
+      saveSySem(sy, sem);
+    }
     const sySel = document.getElementById("hubSySel");
     const semSel = document.getElementById("hubSemSel");
-    if (sySel) { sySel.innerHTML = SY_OPTIONS.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); sySel.value = sy; }
-    if (semSel) { semSel.innerHTML = SEM_OPTIONS.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join(""); semSel.value = sem; }
+    if (sySel) {
+      sySel.innerHTML = `<option value="ALL">All SY</option>` + allSys.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+      sySel.value = allSys.some(v => normSySem(v) === normSySem(sy)) ? allSys.find(v => normSySem(v) === normSySem(sy)) : "ALL";
+    }
+    if (semSel) {
+      semSel.innerHTML = `<option value="ALL">All Semesters</option>` + allSems.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+      semSel.value = allSems.some(v => normSySem(v) === normSySem(sem)) ? allSems.find(v => normSySem(v) === normSySem(sem)) : "ALL";
+    }
   }
 
   function loadGradesCache() {
@@ -2483,7 +2532,7 @@
   function saveGradesCache(obj) {
     try { localStorage.setItem(GRADES_CACHE_KEY, JSON.stringify(obj || {})); } catch (e) {}
   }
-  async function pullGradesFromCloud() {
+  async function pullGradesFromCloud(quiet) {
     if (!navigator.onLine || !state.user) { showToast("Sign in online on Home to pull grades from Web."); return; }
     try {
       await ensureFirebase();
@@ -2495,7 +2544,7 @@
         if (d && d.classId) { cache[d.classId] = d; cnt++; }
       });
       saveGradesCache(cache);
-      showToast(`Pulled grades for ${cnt} class(es) from Web!`);
+      if (!quiet) showToast(`Pulled grades for ${cnt} class(es) from Web!`);
       if (state.screen === "monitor") renderMonitorView();
     } catch (e) { showToast("Pull grades error: " + (e.message || e)); }
   }
@@ -2577,9 +2626,13 @@
     document.getElementById("setAutoSyncChk").checked = localStorage.getItem(AUTOSYNC_KEY) !== "0";
     const { sy, sem } = loadSySem();
     const sSy = document.getElementById("setSySel"), sSem = document.getElementById("setSemSel");
-    sSy.innerHTML = SY_OPTIONS.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
-    sSem.innerHTML = SEM_OPTIONS.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
-    sSy.value = sy; sSem.value = sem;
+    const av = getAvailableSySem(null);
+    const allSys = av.sys.length ? av.sys : SY_OPTIONS;
+    const allSems = av.sems.length ? av.sems : SEM_OPTIONS;
+    sSy.innerHTML = `<option value="ALL">All SY</option>` + allSys.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+    sSem.innerHTML = `<option value="ALL">All Semesters</option>` + allSems.map(v => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
+    sSy.value = allSys.some(v => normSySem(v) === normSySem(sy)) ? allSys.find(v => normSySem(v) === normSySem(sy)) : "ALL";
+    sSem.value = allSems.some(v => normSySem(v) === normSySem(sem)) ? allSems.find(v => normSySem(v) === normSySem(sem)) : "ALL";
   }
 
   // Hub card listeners
@@ -2660,7 +2713,7 @@
   document.getElementById("setSemSel").addEventListener("change", e => { const s = loadSySem(); saveSySem(s.sy, e.target.value); renderHubSySem(); showToast("Default Semester saved."); });
   document.getElementById("btnSetExportJson").addEventListener("click", () => {
     const payload = {
-      app: "ClassSuite App", version: "1.0.3", exportedAt: new Date().toISOString(),
+      app: "ClassSuite App", version: "1.0.4", exportedAt: new Date().toISOString(),
       sySem: loadSySem(), wsMeta: loadWsMetaAll(), gradesCache: loadGradesCache(),
       rosters: state.rosters, attRecords: state.attRecords, recRecords: state.recRecords
     };
