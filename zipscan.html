@@ -1351,9 +1351,9 @@
 <style id="dynamicPageStyle">@page { size: 8.5in 13in; margin: 0; }</style>
 </head>
 <body>
-<div id="csZipBackBar" style="position:sticky;top:0;z-index:9999;display:flex;align-items:center;justify-content:space-between;background:#0f172a;color:#fff;padding:8px 12px;font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:800;">
-  <a href="./index.html" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.15);padding:5px 10px;border-radius:8px;">← Back to ClassSuite App</a>
-  <span style="opacity:.8;font-size:11px;">ZipScan v1.2.8</span>
+<div id="csZipBackBar" style="position:sticky;top:0;z-index:99999;display:flex;align-items:center;justify-content:space-between;background:#0f172a;color:#fff;padding:calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 12px)) 10px max(12px, env(safe-area-inset-left, 12px));font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.25);">
+  <a href="./index.html" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);padding:8px 14px;border-radius:10px;min-height:36px;touch-action:manipulation;">← Back to ClassSuite App</a>
+  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.8</span>
 </div>
 
 
@@ -2304,14 +2304,6 @@
    * + 2 SAMPLE ASSESSMENTS
    * ========================================================================= */
   const defaultClasses = [
-    {
-      id: "cls_g10_mark", name: "Grade 10 - St. Mark", sectionLabel: "GRADE / SECTION",
-      students: [
-        { id: "stu_1", name: "DELA CRUZ, Juan M.",    id10: "2026100101", lrn12: "112456789012" },
-        { id: "stu_2", name: "REYES, Maria Clara S.", id10: "2026100102", lrn12: "112456789023" },
-        { id: "stu_3", name: "SANTOS, Angelo R.",     id10: "2026100103", lrn12: "112456789034" }
-      ]
-    },
     {
       id: "cls_sct_ge101", name: "SCT-SED GE 101", sectionLabel: "COURSE / MAJOR",
       students: [
