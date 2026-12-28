@@ -1351,8 +1351,8 @@
 <style id="dynamicPageStyle">@page { size: 8.5in 13in; margin: 0; }</style>
 </head>
 <body>
-<div id="csZipBackBar" style="position:sticky;top:0;z-index:99999;display:flex;align-items:center;justify-content:space-between;background:#0f172a;color:#fff;padding:calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 12px)) 10px max(12px, env(safe-area-inset-left, 12px));font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.25);">
-  <a id="csZipBackLink" href="./index.html?screen=hub" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);padding:8px 14px;border-radius:10px;min-height:36px;touch-action:manipulation;">← Back to Menu</a>
+<div id="csZipTopBar" style="position:sticky;top:0;z-index:99999;display:flex;align-items:center;justify-content:space-between;background:#1e3a8a;color:#fff;padding:calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 12px)) 10px max(12px, env(safe-area-inset-left, 12px));font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.25);">
+  <a id="csZipBackLink" href="./index.html?screen=hub" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);padding:8px 14px;border-radius:10px;min-height:36px;touch-action:manipulation;">← Back to ClassSuite</a>
   <span style="opacity:.85;font-size:11px;">ZipScan v1.2.8</span>
 </div>
 <script>
@@ -1362,6 +1362,32 @@
       var a = document.getElementById("csZipBackLink");
       if (a && ws) a.href = "./index.html?screen=hub&ws=" + encodeURIComponent(ws);
     } catch (e) {}
+    function syncTopBarVisibility() {
+      var bar = document.getElementById("csZipTopBar");
+      if (!bar) return;
+      var home = document.getElementById("viewHome");
+      var onHome = !!(home && home.classList.contains("active"));
+      var b = document.body;
+      var inOverlay = !!(b && (
+        b.classList.contains("zg-scan-fullscreen") ||
+        b.classList.contains("zg-mobile-review") ||
+        b.classList.contains("zg-edit-key-mobile") ||
+        b.classList.contains("zg-mobile-analysis") ||
+        b.classList.contains("zg-mobile-results")
+      ));
+      bar.style.display = (onHome && !inOverlay) ? "flex" : "none";
+    }
+    window.addEventListener("DOMContentLoaded", function() {
+      syncTopBarVisibility();
+      var obs = new MutationObserver(syncTopBarVisibility);
+      ["viewHome", "viewRosters", "viewAssessment"].forEach(function(id) {
+        var el = document.getElementById(id);
+        if (el) obs.observe(el, { attributes: true, attributeFilter: ["class", "style"] });
+      });
+      if (document.body) obs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    });
+    window.addEventListener("pageshow", syncTopBarVisibility);
+    setTimeout(syncTopBarVisibility, 50);
   })();
 </script>
 
