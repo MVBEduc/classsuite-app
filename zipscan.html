@@ -4556,6 +4556,91 @@
     return `Transcribe this handwritten student answer sheet section (${meta.title}) and score out of ${meta.maxPts} pts. ${keyBlock}${extra}\nReturn ONLY JSON: {"transcription":"...","score":0,"rationale":"..."}`;
   }
 
+  
+  // Phase 3b: In-scope Save Key (direct access to getActiveAssessment, persist, showToast, runSync!)
+  let __zsDirtyKey = false;
+  let __zsDirtyMeta = false;
+
+  function _updateSaveKeyBtn() {
+    const b = document.getElementById("btnAkSaveKey");
+    if (!b) return;
+    if (__zsDirtyKey) {
+      b.style.background = "#d97706";
+      b.style.borderColor = "#b45309";
+      b.textContent = "💾 Save Key (Unsaved*)";
+    } else {
+      b.style.background = "#16a34a";
+      b.style.borderColor = "#15803d";
+      b.textContent = "💾 Save Key";
+    }
+  }
+
+  function markKeyDirty(a) {
+    __zsDirtyKey = true;
+    const target = a || getActiveAssessment();
+    if (target) {
+      const ts = Date.now();
+      target.keyUpdatedAt = ts;
+      target._updatedAt = ts;
+    }
+    _updateSaveKeyBtn();
+  }
+  window.markKeyDirty = markKeyDirty;
+
+  function saveActiveKeyNow(silent) {
+    const a = getActiveAssessment();
+    if (!a) {
+      if (!silent) showToast("No active assessment selected.");
+      return false;
+    }
+    const ts = Date.now();
+    a.keyUpdatedAt = ts;
+    a._updatedAt = ts;
+    persist();
+    __zsDirtyKey = false;
+    _updateSaveKeyBtn();
+    if (navigator.onLine) {
+      if (typeof runSync === "function") {
+        try { runSync(); } catch (e) {}
+      } else if (window.parent && window.parent.__UNIFIED_HOST__ && typeof window.parent.__UNIFIED_HOST__.triggerCloudSyncNow === "function") {
+        try { window.parent.__UNIFIED_HOST__.triggerCloudSyncNow(); } catch (e) {}
+      }
+    }
+    if (!silent) showToast("Answer key saved & syncing to cloud!");
+    return true;
+  }
+  window.saveActiveKeyNow = saveActiveKeyNow;
+
+  const _btnSaveKeyEl = document.getElementById("btnAkSaveKey");
+  if (_btnSaveKeyEl) {
+    _btnSaveKeyEl.addEventListener("click", () => saveActiveKeyNow(false));
+  }
+
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && (e.target.closest("#akMcGrid") || e.target.closest("#akTfGrid"))) {
+      const a = getActiveAssessment();
+      if (a && !a.locked) markKeyDirty(a);
+    }
+  }, true);
+
+  document.addEventListener("input", (e) => {
+    if (e.target && (e.target.id === "ovTitleInput" || e.target.id === "ovSubjectInput" || e.target.id === "ovDateInput")) {
+      const a = getActiveAssessment();
+      if (a && !a.locked) {
+        a._updatedAt = Date.now();
+        __zsDirtyMeta = true;
+      }
+    }
+  }, true);
+
+  window.addEventListener("beforeunload", (e) => {
+    if (__zsDirtyKey || __zsDirtyMeta) {
+      e.preventDefault();
+      e.returnValue = "You have unsaved changes. Please tap Save before leaving.";
+      return e.returnValue;
+    }
+  });
+
   document.getElementById("btnAkBalancedSet").addEventListener("click", () => { const a = getActiveAssessment(); if (!a || a.locked) return; a.mcKeys[activeSetKey] = generateBalancedRandomKey(a.parts.mc.count, a.parts.mc.choices); a.tfKeys[activeSetKey] = generateBalancedTfKey(a.parts.tf.count); markKeyDirty(a); persist(); renderKeyTab(); showToast(`Generated balanced random key for Set ${activeSetKey}.`); });
   document.getElementById("btnAkBalancedAll").addEventListener("click", () => { const a = getActiveAssessment(); if (!a || a.locked) return; getAvailableSets(a).forEach(s => { a.mcKeys[s] = generateBalancedRandomKey(a.parts.mc.count, a.parts.mc.choices); a.tfKeys[s] = generateBalancedTfKey(a.parts.tf.count); }); persist(); renderKeyTab(); showToast("Generated balanced random keys for all sets!"); });
   document.getElementById("btnAkRandomTf").addEventListener("click", () => { const a = getActiveAssessment(); if (!a || a.locked) return; a.tfKeys[activeSetKey] = generateBalancedTfKey(a.parts.tf.count); markKeyDirty(a); persist(); renderKeyTab(); });
@@ -8079,87 +8164,6 @@ document.addEventListener("visibilitychange", () => {
 
 updateUi();
 if (navigator.onLine) loadFirebase().catch(() => {});
-</script>
-
-<script>
-(function() {
-  window.__ZS_DIRTY_KEY__ = false;
-  window.__ZS_DIRTY_META__ = false;
-
-  function updateSaveKeyBtn() {
-    const b = document.getElementById("btnAkSaveKey");
-    if (!b) return;
-    if (window.__ZS_DIRTY_KEY__) {
-      b.style.background = "#d97706";
-      b.style.borderColor = "#b45309";
-      b.textContent = "💾 Save Key (Unsaved*)";
-    } else {
-      b.style.background = "#16a34a";
-      b.style.borderColor = "#15803d";
-      b.textContent = "💾 Save Key";
-    }
-  }
-
-  window.markKeyDirty = function(a) {
-    window.__ZS_DIRTY_KEY__ = true;
-    if (a) {
-      const ts = Date.now();
-      a.keyUpdatedAt = ts;
-      a._updatedAt = ts;
-    }
-    updateSaveKeyBtn();
-  };
-
-  window.saveActiveKeyNow = function(silent) {
-    try {
-      const a = typeof getActiveAssessment === "function" ? getActiveAssessment() : null;
-      if (a) {
-        const ts = Date.now();
-        a.keyUpdatedAt = ts;
-        a._updatedAt = ts;
-        if (typeof persist === "function") persist();
-      }
-      window.__ZS_DIRTY_KEY__ = false;
-      updateSaveKeyBtn();
-      if (typeof runSync === "function" && navigator.onLine) {
-        try { runSync(); } catch (e) {}
-      }
-      if (!silent && typeof showToast === "function") {
-        showToast("Answer key saved & timestamped for sync!", "ok");
-      }
-    } catch (e) {}
-  };
-
-  document.addEventListener("click", function(e) {
-    const btn = e.target && e.target.closest ? e.target.closest("#btnAkSaveKey") : null;
-    if (btn) {
-      window.saveActiveKeyNow(false);
-    }
-    // Any manual click inside MC/TF key grids marks key dirty + bumps keyUpdatedAt
-    if (e.target && e.target.closest && (e.target.closest("#akMcGrid") || e.target.closest("#akTfGrid"))) {
-      const a = typeof getActiveAssessment === "function" ? getActiveAssessment() : null;
-      if (a && !a.locked) window.markKeyDirty(a);
-    }
-  }, true);
-
-  document.addEventListener("input", function(e) {
-    if (e.target && (e.target.id === "ovTitleInput" || e.target.id === "ovSubjectInput" || e.target.id === "ovDateInput")) {
-      const a = typeof getActiveAssessment === "function" ? getActiveAssessment() : null;
-      if (a && !a.locked) {
-        a._updatedAt = Date.now();
-        window.__ZS_DIRTY_META__ = true;
-      }
-    }
-  }, true);
-
-  window.addEventListener("beforeunload", function(e) {
-    if (window.__ZS_DIRTY_KEY__ || window.__ZS_DIRTY_META__) {
-      e.preventDefault();
-      e.returnValue = "You have unsaved changes. Please tap Save before leaving.";
-      return e.returnValue;
-    }
-  });
-})();
 </script>
 
 </body>
