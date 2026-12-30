@@ -211,7 +211,7 @@
   .rec-search-compact .search-wrap input { padding: 9px 34px 9px 11px; font-size: 0.88rem; }
 
 
-  /* ClassSuite App v1.0.9 additions (preserves exact v1.0.0 Hub card layout) */
+  /* ClassSuite App v1.1.0 additions (preserves exact v1.0.0 Hub card layout) */
   .ws-card-wrap { position: relative; margin-bottom: 10px; }
   .ws-card-wrap .ws-card { margin-bottom: 0; padding-right: 52px; }
   .ws-edit-fab {
@@ -301,7 +301,7 @@
     </div>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      ClassSuite App v1.0.9 • ZipScan v1.2.8 Integrated
+      ClassSuite App v1.1.0 • ZipScan v1.2.8 Integrated
     </div>
   </section>
 
@@ -780,7 +780,7 @@
     <div class="card card-tight">
       <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">App Info &amp; Maintenance</div>
       <div style="font-size:0.8rem;color:#334155;margin-bottom:10px;">
-        <strong>ClassSuite App v1.0.9</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
+        <strong>ClassSuite App v1.1.0</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
         <span style="font-size:0.72rem;color:var(--muted);">6-card mobile Hub • Offline-ready PWA</span>
       </div>
       <div class="row" style="gap:8px;">
@@ -1069,6 +1069,12 @@
   }
 
   let _audioCtx = null;
+  function unlockAudio() {
+    try {
+      if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (_audioCtx.state === "suspended") _audioCtx.resume();
+    } catch (e) {}
+  }
   function beep(type) {
     try {
       if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1145,16 +1151,71 @@
     const canvas = document.getElementById("decodeCanvas");
     const vw = videoEl.videoWidth, vh = videoEl.videoHeight;
     const z = Math.max(1, Number(zoomFactor) || 1);
-    const cropW = vw / z, cropH = (tightBand ? vh * 0.56 : vh) / z;
+    // Match the visible object-fit: cover box and restrict strictly to the center band around the red laser line
+    // so neighboring barcodes above/below on a printed sheet are NEVER accidentally scanned.
+    const rect = videoEl.getBoundingClientRect ? videoEl.getBoundingClientRect() : { width: vw, height: vh };
+    let visW = vw, visH = vh;
+    if (rect.width > 0 && rect.height > 0 && vw > 0 && vh > 0) {
+      const videoAR = vw / vh, boxAR = rect.width / rect.height;
+      if (videoAR > boxAR) { visW = vh * boxAR; visH = vh; }
+      else { visW = vw; visH = vw / boxAR; }
+    }
+    const bandFrac = tightBand ? 0.24 : 0.34;
+    const cropW = (visW * 0.94) / z;
+    const cropH = (visH * bandFrac) / z;
     const sx = Math.max(0, Math.floor((vw - cropW) / 2));
     const sy = Math.max(0, Math.floor((vh - cropH) / 2));
-    const sw = Math.min(vw - sx, Math.floor(cropW));
-    const sh = Math.min(vh - sy, Math.floor(cropH));
-    const scale = Math.min(1.25, 1400 / sw);
+    const sw = Math.max(80, Math.min(vw - sx, Math.floor(cropW)));
+    const sh = Math.max(40, Math.min(vh - sy, Math.floor(cropH)));
+    const scale = Math.min(1.5, 1400 / sw);
     canvas.width = Math.max(100, Math.round(sw * scale));
-    canvas.height = Math.max(100, Math.round(sh * scale));
+    canvas.height = Math.max(60, Math.round(sh * scale));
     canvas.getContext("2d", { willReadFrequently: true }).drawImage(videoEl, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     return canvas;
+  }
+  function buildVerticalCollapsedBarcode(srcCanvas) {
+    // Collapses vertical barcode rows using dark-biased percentile (30th percentile luminance per column)
+    // to completely erase scattered white speckles/scuffs across faded gray bars (100% offline).
+    const w = srcCanvas.width, h = srcCanvas.height;
+    const sCtx = srcCanvas.getContext("2d", { willReadFrequently: true });
+    const img = sCtx.getImageData(0, 0, w, h).data;
+    const y0 = Math.floor(h * 0.14), y1 = Math.max(y0 + 8, Math.floor(h * 0.86));
+    const stepY = Math.max(1, Math.floor((y1 - y0) / 28));
+    const colVals = new Float32Array(w);
+    let minV = 255, maxV = 0;
+    const samples = [];
+    for (let x = 0; x < w; x++) {
+      samples.length = 0;
+      for (let y = y0; y < y1; y += stepY) {
+        const idx = (y * w + x) * 4;
+        samples.push(0.299 * img[idx] + 0.587 * img[idx + 1] + 0.114 * img[idx + 2]);
+      }
+      samples.sort((a, b) => a - b);
+      // 30th percentile biases toward intact dark ink while rejecting bright white scratches
+      const pIdx = Math.min(samples.length - 1, Math.floor(samples.length * 0.30));
+      const v = samples[pIdx];
+      colVals[x] = v;
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
+    }
+    const range = Math.max(20, maxV - minV);
+    const out = document.createElement("canvas");
+    out.width = w;
+    out.height = 96;
+    const oCtx = out.getContext("2d", { willReadFrequently: true });
+    const oImg = oCtx.createImageData(w, out.height);
+    const od = oImg.data;
+    for (let x = 0; x < w; x++) {
+      const norm = Math.max(0, Math.min(1, (colVals[x] - minV) / range));
+      // Mild S-curve contrast stretch for crisp black/white bars
+      const g = Math.round(255 * Math.max(0, Math.min(1, (norm - 0.5) * 1.45 + 0.5)));
+      for (let y = 0; y < out.height; y++) {
+        const oi = (y * w + x) * 4;
+        od[oi] = g; od[oi + 1] = g; od[oi + 2] = g; od[oi + 3] = 255;
+      }
+    }
+    oCtx.putImageData(oImg, 0, 0);
+    return out;
   }
   function sliceBarcodeBand(srcCanvas, yRatioStart, yRatioHeight, boostContrast) {
     const out = document.createElement("canvas");
@@ -1179,9 +1240,16 @@
       const canvas = captureFrameToCanvas(videoEl, state.camZoom || 1, attempt % 2 === 0);
       const zHit = decodeCanvasWithZxing(canvas);
       if (zHit) return zHit;
-      // Scratched 1D barcode recovery: try top / middle / bottom horizontal bands + contrast boost on retries
+      // Scratched 1D barcode recovery: try vertical column collapse (erases white scuffs) + band slicing
+      if (attempt >= 1) {
+        try {
+          const collapsed = buildVerticalCollapsedBarcode(canvas);
+          const cHit = decodeCanvasWithZxing(collapsed);
+          if (cHit) return cHit;
+        } catch (e) {}
+      }
       if (attempt >= 2) {
-        const bands = [[0.08, 0.36], [0.32, 0.36], [0.56, 0.36]];
+        const bands = [[0.10, 0.42], [0.29, 0.42], [0.48, 0.42]];
         for (const [ys, yh] of bands) {
           const band = sliceBarcodeBand(canvas, ys, yh, attempt >= 3);
           const bHit = decodeCanvasWithZxing(band);
@@ -1984,8 +2052,9 @@
         const rUpd = Number(d.updatedAt) || 0;
         const local = await idbGet("recitation", k);
         const localUnsynced = local && (Number(local.updatedAt) || 0) > (Number(local.syncedAt) || 0);
-        if (localUnsynced && (Number(local.updatedAt) || 0) > rUpd) continue;
-        if (!local || rUpd >= (Number(local.updatedAt) || 0)) {
+        // STRICT protection: NEVER let a background pull overwrite unsynced local recitation points!
+        if (localUnsynced) continue;
+        if (!local || rUpd > (Number(local.updatedAt) || 0)) {
           const recObj = {
             key: k,
             school: d.school || (k.startsWith("icsj__") ? "icsj" : "sct"),
@@ -2246,12 +2315,25 @@
     document.getElementById("attDateInp").value = state.attDate;
     document.getElementById("attDateInp").addEventListener("change", e => { state.attDate = e.target.value || todayIso(); renderAttendanceView(); });
     document.getElementById("btnAttToggleCam").addEventListener("click", () => toggleCamera("att"));
+    let _attScanBusy = false;
     document.getElementById("btnAttScanNow").addEventListener("click", async () => {
-      const code = await decodeFromVideo(document.getElementById("attVideo"));
-      if (!code) { flashScanner("att", true); beep("err"); showFeedback("att", "warn", "No barcode detected. Hold steady inside green frame."); return; }
-      const stu = matchStudentInActiveGroup(code);
-      if (!stu) { flashScanner("att", true); beep("err"); showFeedback("att", "err", `⚠ "${code}" is NOT in ${activeGroupLabel()}.`); return; }
-      await markAttendance(stu, null, true);
+      if (_attScanBusy) return;
+      unlockAudio();
+      const btn = document.getElementById("btnAttScanNow");
+      const origTxt = btn ? btn.textContent : "";
+      _attScanBusy = true;
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Scanning..."; }
+      try {
+        const code = await decodeFromVideo(document.getElementById("attVideo"));
+        if (!code) { flashScanner("att", true); beep("err"); showFeedback("att", "warn", "No barcode detected. Hold steady inside green frame."); return; }
+        const stu = matchStudentInActiveGroup(code);
+        if (!stu) { flashScanner("att", true); beep("err"); showFeedback("att", "err", `⚠ "${code}" is NOT in ${activeGroupLabel()}.`); return; }
+        if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
+        await markAttendance(stu, null, true);
+      } finally {
+        _attScanBusy = false;
+        if (btn) { btn.disabled = false; btn.textContent = origTxt; }
+      }
     });
     document.getElementById("btnAttMarkAllP").addEventListener("click", async () => {
       const startTime = (await getGroupStartTime()) || (state.attDate === todayIso() ? Date.now() : null);
@@ -2385,12 +2467,25 @@
       if (v > 0) { state.recPts = v; document.querySelectorAll("[data-pts]").forEach(b => b.classList.remove("active")); renderRecitationView(); }
     });
     document.getElementById("btnRecToggleCam").addEventListener("click", () => toggleCamera("rec"));
+    let _recScanBusy = false;
     document.getElementById("btnRecScanNow").addEventListener("click", async () => {
-      const code = await decodeFromVideo(document.getElementById("recVideo"));
-      if (!code) { flashScanner("rec", true); beep("err"); showFeedback("rec", "warn", "No barcode detected. Hold steady inside green frame."); return; }
-      const stu = matchStudentInActiveGroup(code);
-      if (!stu) { flashScanner("rec", true); beep("err"); showFeedback("rec", "err", `⚠ "${code}" is NOT in ${activeGroupLabel()}.`); return; }
-      await awardRecitation(stu, state.recPts, true);
+      if (_recScanBusy) return;
+      unlockAudio();
+      const btn = document.getElementById("btnRecScanNow");
+      const origHtml = btn ? btn.innerHTML : "";
+      _recScanBusy = true;
+      if (btn) { btn.disabled = true; btn.textContent = "⏳ Scanning..."; }
+      try {
+        const code = await decodeFromVideo(document.getElementById("recVideo"));
+        if (!code) { flashScanner("rec", true); beep("err"); showFeedback("rec", "warn", "No barcode detected. Hold steady inside green frame."); return; }
+        const stu = matchStudentInActiveGroup(code);
+        if (!stu) { flashScanner("rec", true); beep("err"); showFeedback("rec", "err", `⚠ "${code}" is NOT in ${activeGroupLabel()}.`); return; }
+        if (navigator.vibrate) try { navigator.vibrate(40); } catch (e) {}
+        await awardRecitation(stu, state.recPts, true);
+      } finally {
+        _recScanBusy = false;
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+      }
     });
     document.getElementById("btnRecUndo").addEventListener("click", async () => {
       let newest = null, newestRec = null;
@@ -2638,7 +2733,7 @@
     } catch (e) { showToast("Roster sync error: " + (e.message || e)); }
   }
 
-  // ClassSuite App v1.0.9 — Exact v1.0.0 Hub Layout (6 Cards) + SY/Sem Filter + Student Monitor (Web Grades) + Settings
+  // ClassSuite App v1.1.0 — Exact v1.0.0 Hub Layout (6 Cards) + SY/Sem Filter + Student Monitor (Web Grades) + Settings
   const WS_META_KEY = "classsuite_app_ws_meta_v1";
   const SYSEM_KEY = "classsuite_app_sysem_v1";
   const AUTOSYNC_KEY = "classsuite_app_autosync_v1";
