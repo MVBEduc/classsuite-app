@@ -211,7 +211,7 @@
   .rec-search-compact .search-wrap input { padding: 9px 34px 9px 11px; font-size: 0.88rem; }
 
 
-  /* ClassSuite App v1.1.3 additions (preserves exact v1.0.0 Hub card layout) */
+  /* ClassSuite App v1.1.4 additions (preserves exact v1.0.0 Hub card layout) */
   .ws-card-wrap { position: relative; margin-bottom: 10px; }
   .ws-card-wrap .ws-card { margin-bottom: 0; padding-right: 52px; }
   .ws-edit-fab {
@@ -301,7 +301,7 @@
     </div>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      ClassSuite App v1.1.3 • ZipScan v1.2.8 Integrated
+      ClassSuite App v1.1.4 • ZipScan v1.2.8 Integrated
     </div>
   </section>
 
@@ -560,7 +560,7 @@
             <button class="chip" data-zoom="1.5" type="button">1.5×</button>
             <button class="chip" data-zoom="2" type="button">2×</button>
           </div>
-          <button id="btnRecScanNow" class="btn btn-ok btn-block" style="margin-bottom:8px;padding:14px;" type="button">📸 SCAN BARCODE (+<span id="recScanBtnPts">1</span>)</button>
+          <button id="btnRecScanNow" class="btn btn-ok btn-block" style="margin-bottom:8px;padding:14px;" type="button"><span id="recScanBtnLabel">📸 SCAN BARCODE (+<span id="recScanBtnPts">1</span>)</span></button>
         </div>
 
         <div id="recFeedback" class="feedback hidden"></div>
@@ -780,7 +780,7 @@
     <div class="card card-tight">
       <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">App Info &amp; Maintenance</div>
       <div style="font-size:0.8rem;color:#334155;margin-bottom:10px;">
-        <strong>ClassSuite App v1.1.3</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
+        <strong>ClassSuite App v1.1.4</strong> • Integrated <strong>ZipScan v1.2.8</strong><br>
         <span style="font-size:0.72rem;color:var(--muted);">6-card mobile Hub • Offline-ready PWA</span>
       </div>
       <div class="row" style="gap:8px;">
@@ -1562,7 +1562,7 @@
     document.getElementById("btnRecSyncNow").disabled = false;
     document.getElementById("recLockLabel").textContent = `${activeGroupLabel()} • ${termLabel}`;
     document.getElementById("recPtsBadge").textContent = `+${state.recPts} pt${state.recPts > 1 ? "s" : ""} / scan`;
-    document.getElementById("recScanBtnPts").textContent = String(state.recPts);
+    const _recPtsEl = document.getElementById("recScanBtnPts"); if (_recPtsEl) _recPtsEl.textContent = String(state.recPts);
 
     const recMap = {};
     let lastEv = null, totalEvents = 0, unsyncedCount = 0, lastSynced = 0;
@@ -1585,8 +1585,15 @@
     const allStu = getActiveStudents();
     const isComb = classes.length > 1;
     const list = allStu.map(s => {
-      const pts = Number((recMap[s._classId].points || {})[s.id]) || 0;
-      return { ...s, pts, grade: computeRecGrade(pts) };
+      const rObj = recMap[s._classId] || {};
+      const pts = Number((rObj.points || {})[s.id]) || 0;
+      let lastAt = 0;
+      const evs = rObj.events || [];
+      for (let i = evs.length - 1; i >= 0; i--) {
+        if (evs[i] && evs[i].stuId === s.id && evs[i].at) { lastAt = evs[i].at; break; }
+      }
+      const lastDateStr = lastAt ? new Date(lastAt).toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+      return { ...s, pts, grade: computeRecGrade(pts), lastDateStr };
     });
     const earned = list.filter(x => x.pts > 0).length;
     const zeros = list.length - earned;
@@ -1605,7 +1612,7 @@
     document.getElementById("recTotalsBody").innerHTML = rows.map(r => `
       <tr class="${r.pts === 0 ? "zero-flag" : ""}">
         <td>
-          <div class="stu-link" data-dcid="${esc(r._classId)}" data-dsid="${esc(r.id)}" style="font-weight:800;">${esc(r.name)}${isComb && r._secTag ? `<span class="sec-tag">${esc(r._secTag)}</span>` : ""}${r.pts === 0 ? '<span class="flag-badge">0 PTS</span>' : ""}</div>
+          <div class="stu-link" data-dcid="${esc(r._classId)}" data-dsid="${esc(r.id)}" style="font-weight:800;">${esc(r.name)}${r.lastDateStr ? `<span style="display:block;font-size:0.68rem;font-weight:600;color:var(--muted);">Last: ${esc(r.lastDateStr)}</span>` : ""}${isComb && r._secTag ? `<span class="sec-tag">${esc(r._secTag)}</span>` : ""}${r.pts === 0 ? '<span class="flag-badge">0 PTS</span>' : ""}</div>
           <div style="font-size:0.72rem;color:var(--muted);">ID: ${esc(r.origId || "—")}</div>
         </td>
         <td class="num" style="font-weight:900;">${r.pts}${r.pts > 20 ? ' <span style="font-size:0.65rem;color:var(--ok);">CAP</span>' : ""}</td>
@@ -2394,9 +2401,11 @@
       if (_recScanBusy) return;
       unlockAudio();
       const btn = document.getElementById("btnRecScanNow");
-      const origHtml = btn ? btn.innerHTML : "";
+      const lbl = document.getElementById("recScanBtnLabel");
+      const origLblHtml = lbl ? lbl.innerHTML : "";
       _recScanBusy = true;
-      if (btn) { btn.disabled = true; btn.textContent = "⏳ Scanning..."; }
+      if (btn) btn.disabled = true;
+      if (lbl) lbl.textContent = "⏳ Scanning...";
       try {
         const code = await decodeFromVideo(document.getElementById("recVideo"));
         if (!code) { flashScanner("rec", true); beep("err"); showFeedback("rec", "warn", "No barcode detected. Hold steady inside green frame."); return; }
@@ -2412,7 +2421,9 @@
         await awardRecitation(stu, state.recPts, true);
       } finally {
         _recScanBusy = false;
-        if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+        if (btn) btn.disabled = false;
+        const lbl2 = document.getElementById("recScanBtnLabel");
+        if (lbl2) lbl2.innerHTML = origLblHtml || `📸 SCAN BARCODE (+<span id="recScanBtnPts">${state.recPts}</span>)`;
       }
     });
     document.getElementById("btnRecUndo").addEventListener("click", async () => {
@@ -2661,7 +2672,7 @@
     } catch (e) { showToast("Roster sync error: " + (e.message || e)); }
   }
 
-  // ClassSuite App v1.1.3 — Exact v1.0.0 Hub Layout (6 Cards) + SY/Sem Filter + Student Monitor (Web Grades) + Settings
+  // ClassSuite App v1.1.4 — Exact v1.0.0 Hub Layout (6 Cards) + SY/Sem Filter + Student Monitor (Web Grades) + Settings
   const WS_META_KEY = "classsuite_app_ws_meta_v1";
   const SYSEM_KEY = "classsuite_app_sysem_v1";
   const AUTOSYNC_KEY = "classsuite_app_autosync_v1";

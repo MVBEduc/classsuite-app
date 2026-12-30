@@ -1750,6 +1750,7 @@
         <div class="card-header">
           <div class="set-tabs" id="akSetTabs"></div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-sm" id="btnAkSaveKey" style="background:#16a34a;color:#fff;border-color:#15803d;font-weight:800;">💾 Save Key</button>
             <button type="button" class="btn btn-sm" id="btnAkBalancedSet">Balanced Random (Active Set)</button>
             <button type="button" class="btn btn-sm" id="btnAkBalancedAll">Balanced Random (All Sets)</button>
             <button type="button" class="btn btn-sm" id="btnAkTemplate">Template CSV</button>
@@ -4104,8 +4105,6 @@
         val = Math.max(0, Math.min(wp.maxPts, cor));
         sc.writtenScores = sc.writtenScores || {};
         sc.writtenScores[wp.key] = val;
-        sc.updatedAt = Date.now();
-        if (a) a._updatedAt = Date.now();
         byPart[wp.key] = { score: val, max: wp.maxPts, correct: cor, incorrect: inc, unchecked: unc, count: wp.count };
       } else {
         val = Math.max(0, Math.min(wp.maxPts, Number((sc.writtenScores || {})[wp.key]) || 0));
@@ -4557,10 +4556,10 @@
     return `Transcribe this handwritten student answer sheet section (${meta.title}) and score out of ${meta.maxPts} pts. ${keyBlock}${extra}\nReturn ONLY JSON: {"transcription":"...","score":0,"rationale":"..."}`;
   }
 
-  document.getElementById("btnAkBalancedSet").addEventListener("click", () => { const a = getActiveAssessment(); if (!a || a.locked) return; a.mcKeys[activeSetKey] = generateBalancedRandomKey(a.parts.mc.count, a.parts.mc.choices); a.tfKeys[activeSetKey] = generateBalancedTfKey(a.parts.tf.count); persist(); renderKeyTab(); showToast(`Generated balanced random key for Set ${activeSetKey}.`); });
+  document.getElementById("btnAkBalancedSet").addEventListener("click", () => { const a = getActiveAssessment(); if (!a || a.locked) return; a.mcKeys[activeSetKey] = generateBalancedRandomKey(a.parts.mc.count, a.parts.mc.choices); a.tfKeys[activeSetKey] = generateBalancedTfKey(a.parts.tf.count); markKeyDirty(a); persist(); renderKeyTab(); showToast(`Generated balanced random key for Set ${activeSetKey}.`); });
   document.getElementById("btnAkBalancedAll").addEventListener("click", () => { const a = getActiveAssessment(); if (!a || a.locked) return; getAvailableSets(a).forEach(s => { a.mcKeys[s] = generateBalancedRandomKey(a.parts.mc.count, a.parts.mc.choices); a.tfKeys[s] = generateBalancedTfKey(a.parts.tf.count); }); persist(); renderKeyTab(); showToast("Generated balanced random keys for all sets!"); });
-  document.getElementById("btnAkRandomTf").addEventListener("click", () => { const a = getActiveAssessment(); if (!a || a.locked) return; a.tfKeys[activeSetKey] = generateBalancedTfKey(a.parts.tf.count); persist(); renderKeyTab(); });
-  document.getElementById("btnAkClearMc").addEventListener("click", () => { const a = getActiveAssessment(); if (!a || a.locked) return; a.mcKeys[activeSetKey] = {}; persist(); renderKeyTab(); });
+  document.getElementById("btnAkRandomTf").addEventListener("click", () => { const a = getActiveAssessment(); if (!a || a.locked) return; a.tfKeys[activeSetKey] = generateBalancedTfKey(a.parts.tf.count); markKeyDirty(a); persist(); renderKeyTab(); });
+  document.getElementById("btnAkClearMc").addEventListener("click", () => { const a = getActiveAssessment(); if (!a || a.locked) return; a.mcKeys[activeSetKey] = {}; markKeyDirty(a); persist(); renderKeyTab(); });
   document.getElementById("btnAkApplyPaste").addEventListener("click", () => {
     const a = getActiveAssessment(); if (!a || a.locked) return;
     const toks = document.getElementById("akPasteInput").value.toUpperCase().match(new RegExp(`[${LETTERS.slice(0, a.parts.mc.choices).join("")}]`, "g")) || [];
@@ -4586,7 +4585,7 @@
         const val = String(rows[r][1] || rows[r][0] || "").toUpperCase().trim().charAt(0);
         if (idx >= 1 && idx <= a.parts.mc.count && valid.includes(val)) { a.mcKeys[activeSetKey][idx] = val; filled++; }
       }
-      persist(); renderKeyTab(); showToast(`Imported ${filled} MC answers into Set ${activeSetKey}.`);
+      markKeyDirty(a); persist(); renderKeyTab(); showToast(`Imported ${filled} MC answers into Set ${activeSetKey}.`);
     } catch (err) { showToast("Import failed: " + err.message); }
   });
 
@@ -7840,8 +7839,29 @@ function mergeAssessments(localList, remoteList) {
     const mergedScans = Array.from(scanMap.values());
     const locTime = Number(loc._updatedAt || 0);
     const remTime = Number(rem._updatedAt || 0);
-    const base = locTime >= remTime ? loc : rem;
-    byId.set(loc.id, { ...base, scans: mergedScans, deletedScanIds: Array.from(delSet).slice(-1000), _updatedAt: Math.max(locTime, remTime) });
+    const base = locTime > remTime ? loc : rem;
+    const locKeyTs = Number(loc.keyUpdatedAt || 0);
+    const remKeyTs = Number(rem.keyUpdatedAt || 0);
+    const mergedObj = { ...base, scans: mergedScans, deletedScanIds: Array.from(delSet).slice(-1000), _updatedAt: Math.max(locTime, remTime) };
+    // Explicit Answer Key winner: last saved keyUpdatedAt always wins (never let default key overwrite saved edits)
+    if (remKeyTs > locKeyTs) {
+      mergedObj.mcKeys = rem.mcKeys;
+      mergedObj.tfKeys = rem.tfKeys;
+      mergedObj.mcWeights = rem.mcWeights;
+      mergedObj.tfWeights = rem.tfWeights;
+      mergedObj.mcBonus = rem.mcBonus;
+      mergedObj.tfBonus = rem.tfBonus;
+      mergedObj.keyUpdatedAt = remKeyTs;
+    } else if (locKeyTs > remKeyTs) {
+      mergedObj.mcKeys = loc.mcKeys;
+      mergedObj.tfKeys = loc.tfKeys;
+      mergedObj.mcWeights = loc.mcWeights;
+      mergedObj.tfWeights = loc.tfWeights;
+      mergedObj.mcBonus = loc.mcBonus;
+      mergedObj.tfBonus = loc.tfBonus;
+      mergedObj.keyUpdatedAt = locKeyTs;
+    }
+    byId.set(loc.id, mergedObj);
   });
   return Array.from(byId.values());
 }
@@ -8059,5 +8079,87 @@ document.addEventListener("visibilitychange", () => {
 updateUi();
 if (navigator.onLine) loadFirebase().catch(() => {});
 </script>
+
+<script>
+(function() {
+  window.__ZS_DIRTY_KEY__ = false;
+  window.__ZS_DIRTY_META__ = false;
+
+  function updateSaveKeyBtn() {
+    const b = document.getElementById("btnAkSaveKey");
+    if (!b) return;
+    if (window.__ZS_DIRTY_KEY__) {
+      b.style.background = "#d97706";
+      b.style.borderColor = "#b45309";
+      b.textContent = "💾 Save Key (Unsaved*)";
+    } else {
+      b.style.background = "#16a34a";
+      b.style.borderColor = "#15803d";
+      b.textContent = "💾 Save Key";
+    }
+  }
+
+  window.markKeyDirty = function(a) {
+    window.__ZS_DIRTY_KEY__ = true;
+    if (a) {
+      const ts = Date.now();
+      a.keyUpdatedAt = ts;
+      a._updatedAt = ts;
+    }
+    updateSaveKeyBtn();
+  };
+
+  window.saveActiveKeyNow = function(silent) {
+    try {
+      const a = typeof getActiveAssessment === "function" ? getActiveAssessment() : null;
+      if (a) {
+        const ts = Date.now();
+        a.keyUpdatedAt = ts;
+        a._updatedAt = ts;
+        if (typeof persist === "function") persist();
+      }
+      window.__ZS_DIRTY_KEY__ = false;
+      updateSaveKeyBtn();
+      if (typeof runSync === "function" && navigator.onLine) {
+        try { runSync(); } catch (e) {}
+      }
+      if (!silent && typeof showToast === "function") {
+        showToast("Answer key saved & timestamped for sync!", "ok");
+      }
+    } catch (e) {}
+  };
+
+  document.addEventListener("click", function(e) {
+    const btn = e.target && e.target.closest ? e.target.closest("#btnAkSaveKey") : null;
+    if (btn) {
+      window.saveActiveKeyNow(false);
+    }
+    // Any manual click inside MC/TF key grids marks key dirty + bumps keyUpdatedAt
+    if (e.target && e.target.closest && (e.target.closest("#akMcGrid") || e.target.closest("#akTfGrid"))) {
+      const a = typeof getActiveAssessment === "function" ? getActiveAssessment() : null;
+      if (a && !a.locked) window.markKeyDirty(a);
+    }
+  }, true);
+
+  document.addEventListener("input", function(e) {
+    if (e.target && (e.target.id === "ovTitleInput" || e.target.id === "ovSubjectInput" || e.target.id === "ovDateInput")) {
+      const a = typeof getActiveAssessment === "function" ? getActiveAssessment() : null;
+      if (a && !a.locked) {
+        a._updatedAt = Date.now();
+        window.__ZS_DIRTY_META__ = true;
+      }
+    }
+  }, true);
+
+  window.addEventListener("beforeunload", function(e) {
+    if (window.__ZS_DIRTY_KEY__ || window.__ZS_DIRTY_META__) {
+      e.preventDefault();
+      e.returnValue = "You have unsaved changes. Please tap Save before leaving.";
+      return e.returnValue;
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
