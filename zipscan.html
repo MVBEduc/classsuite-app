@@ -3578,8 +3578,19 @@
   function computeCardLayout(a, W, H, mode) {
     const isQ = mode === "4UP", isH = mode === "2UP";
     const effId = (isQ && a.idDigits > 6) ? 0 : a.idDigits;
-    const fidSize = isQ ? 5.0 : (isH ? 6.2 : 8.2);
-    const fidM = isQ ? 4.0 : (isH ? 5.0 : 7.0);
+
+    // Phase 3 LOCKED GLOBAL UNIFORM GEOMETRY (1 pt = 0.3527778 mm)
+    // Bubble diameter = 11.2 pt (radius = 5.6 pt = 1.976 mm -> 1.98 mm)
+    const UNIFORM_BUBBLE_R = 1.98;
+    // Locked uniform spacing constants across ALL sheets (20, 50, 150, Multi-Type, 1-Up, 2-Up)
+    const UNIFORM_ID_DX = 4.94; // 14.0 pt
+    const UNIFORM_ID_DY = 4.94; // 14.0 pt
+    const UNIFORM_MC_DX = 6.35; // 18.0 pt
+    const UNIFORM_MC_DY = 5.22; // 14.8 pt
+
+    // ZipGrade-style registration marks (corner anchors stay largest & square so corner detector locks onto them)
+    const fidSize = isQ ? 5.0 : (isH ? 6.4 : 8.0);
+    const fidM = isQ ? 3.8 : (isH ? 4.6 : 6.2);
     const fiducials = [
       { id: "TL", x: fidM, y: fidM, w: fidSize, h: fidSize },
       { id: "TR", x: W - fidM - fidSize, y: fidM, w: fidSize, h: fidSize },
@@ -3587,60 +3598,89 @@
       { id: "BR", x: W - fidM - fidSize, y: H - fidM - fidSize, w: fidSize, h: fidSize }
     ].map(f => ({ ...f, cx: f.x + f.w / 2, cy: f.y + f.h / 2 }));
 
+    // Mid-edge alignment squares (smaller than corner anchors so _detectCornersAtThresh prefers corners)
+    const midS = isQ ? 2.6 : (isH ? 3.2 : 4.0);
+    const midAnchors = [
+      { id: "ML", x: fidM + (fidSize - midS) / 2, y: (H - midS) / 2, w: midS, h: midS },
+      { id: "MR", x: W - fidM - fidSize + (fidSize - midS) / 2, y: (H - midS) / 2, w: midS, h: midS },
+      { id: "MB", x: (W - midS) / 2, y: H - fidM - fidSize + (fidSize - midS) / 2, w: midS, h: midS }
+    ];
+    const topCenterBar = { x: W / 2 - (isQ ? 6 : 9), y: fidM + (fidSize - (isQ ? 1.5 : 2.1)) / 2, w: isQ ? 12 : 18, h: isQ ? 1.5 : 2.1 };
+
     const fL = fidM + fidSize / 2, fR = W - fidM - fidSize / 2, fT = fidM + fidSize / 2, fB = H - fidM - fidSize / 2;
     const fW = fR - fL, fH = fB - fT;
     const toNorm = (x, y, r) => ({ nx: +( (x - fL) / fW ).toFixed(5), ny: +( (y - fT) / fH ).toFixed(5), nrx: +(r / fW).toFixed(5), nry: +(r / fH).toFixed(5) });
 
-    const cL = fidM + fidSize + (isQ ? 2 : 3.5), cR = W - fidM - fidSize - (isQ ? 2 : 3.5), cW = cR - cL;
-    const cT = fidM + 0.8, cB = H - fidM - fidSize - 1.2;
+    const cL = fidM + fidSize + (isQ ? 2.0 : (isH ? 2.8 : 3.2));
+    const cR = W - fidM - fidSize - (isQ ? 2.0 : (isH ? 2.8 : 3.2));
+    const cW = cR - cL;
+    const cT = fidM + 0.6;
+    const cB = H - fidM - fidSize - 1.0;
     const code = `${PAPER_DIMS[a.paper].code}-MC${a.parts.mc.enabled ? a.parts.mc.count : 0}${a.parts.tf.enabled ? "TF" + a.parts.tf.count : ""}-${effId ? "ID" + effId : "ID0"}-${a.sheetsPerPage}UP`;
 
-    const headerH = isQ ? 20 : (isH ? 26 : (a.parts.mc.count > 100 ? 24 : 27));
+    // Header: [SCHOOL NAME] • [EXAM NAME] top-left ABOVE ANSWER SHEET, generous spacing for large handwriting
+    const headerH = isQ ? 22 : (isH ? 29.5 : 32.0);
     const header = { x: cL, y: cT, w: cW, h: headerH };
     const nameBoxNorm = {
-      nx0: +((cL + (isQ ? 7 : 10) - fL) / fW).toFixed(5),
-      ny0: +((cT + (isQ ? 7 : 11) - fT) / fH).toFixed(5),
-      nx1: +((cR - (a.showScoreBox ? (isQ ? 18 : 28) : 0) - fL) / fW).toFixed(5),
-      ny1: +((cT + (isQ ? 13 : 19) - fT) / fH).toFixed(5)
+      nx0: +((cL + (isQ ? 8 : 11) - fL) / fW).toFixed(5),
+      ny0: +((cT + (isQ ? 8 : 12.5) - fT) / fH).toFixed(5),
+      nx1: +((cR - (a.showScoreBox ? (isQ ? 18 : 27) : 0) - fL) / fW).toFixed(5),
+      ny1: +((cT + (isQ ? 15 : 21.5) - fT) / fH).toFixed(5)
     };
 
-    // Compact ID + Set Band (matches tight 150-item layout everywhere!)
-    const ID_R = isH ? 1.72 : 1.82, ID_RS = isH ? 3.85 : 4.08, ID_CS = isH ? Math.min(5.35, Math.max(4.1, (cW - (a.setMode > 0 ? 31 : 10) - 8) / Math.max(1, effId || 10))) : 5.65;
-    let idBlock = null, setBlock = null;
-    let curY = cT + headerH + 2.5;
+    // ID Grid + Shading Guide + Set/Key (below shading guide) — locked uniform bubble size & spacing
+    const ID_R = UNIFORM_BUBBLE_R;
+    const ID_CS = UNIFORM_ID_DX;
+    const ID_RS = UNIFORM_ID_DY;
+    let idBlock = null, guideBlock = null, setBlock = null;
+    let curY = cT + headerH + (isH ? 2.2 : 3.0);
+
     if (!isQ && (effId > 0 || a.setMode > 0)) {
-      const bandH = effId > 0 ? (isH ? 50.5 : 53.5) : 18.0;
+      const bandH = effId > 0 ? (10.6 + 10 * ID_RS + 1.4) : 22.0; // ~61.4 mm for 10 rows with write-in boxes
       if (effId > 0) {
-        const bW = effId * ID_CS + 8;
+        const bW = effId * ID_CS + 6.4;
         const digits = [];
         for (let col = 0; col < effId; col++) {
-          const cx = cL + 4.4 + col * ID_CS + ID_CS / 2;
+          const cx = cL + 3.2 + col * ID_CS + ID_CS / 2;
           const bubbles = [];
           for (let d = 0; d <= 9; d++) {
-            const cy = curY + 11.0 + d * ID_RS + ID_RS / 2;
+            const cy = curY + 10.6 + d * ID_RS + ID_RS / 2;
             bubbles.push({ digit: d, x: cx, y: cy, r: ID_R, ...toNorm(cx, cy, ID_R) });
           }
           digits.push({ col, x: cx, writeBoxY: curY + 5.0, bubbles });
         }
         idBlock = { x: cL, y: curY, w: bW, h: bandH, colStep: ID_CS, digits };
       }
-      if (a.setMode > 0) {
-        const sX = idBlock ? (idBlock.x + idBlock.w + 3.5) : cL;
-        const sW = idBlock ? Math.min(28, cR - sX) : 44;
-        const bubbles = [];
-        for (let i = 0; i < a.setMode; i++) {
-          const cx = sX + sW / 2 + 2.5, cy = curY + 10.5 + i * 7.6 + 1.0;
-          bubbles.push({ label: SET_LETTERS[i], x: cx, y: cy, r: 1.95, ...toNorm(cx, cy, 1.95) });
-        }
-        setBlock = { x: sX, y: curY, w: sW, h: bandH, bubbles };
+
+      // Right side of ID band: SHADING GUIDE on top, TEST SET / KEY (A-D) right below it
+      const rX = idBlock ? (idBlock.x + idBlock.w + 3.2) : cL;
+      const rW = idBlock ? Math.max(28, cR - rX) : cW;
+      if (idBlock && rW >= 26) {
+        const guideH = a.setMode > 0 ? Math.min(34, bandH - 22.5) : bandH;
+        guideBlock = { x: rX, y: curY, w: rW, h: Math.max(22, guideH) };
       }
-      curY += bandH + 3.2;
+      if (a.setMode > 0) {
+        const sY = guideBlock ? (guideBlock.y + guideBlock.h + 2.4) : curY;
+        const sH = guideBlock ? Math.max(16.5, (curY + bandH) - sY) : bandH;
+        const sW = rW;
+        const bubbles = [];
+        const colsInRow = Math.min(a.setMode, 4);
+        const setSpan = Math.min(sW - 8, colsInRow * (UNIFORM_MC_DX + 2.0));
+        const setStep = colsInRow > 1 ? setSpan / (colsInRow - 1) : 0;
+        const startX = rX + sW / 2 - setSpan / 2;
+        const cy = sY + Math.max(10.8, sH * 0.64);
+        for (let i = 0; i < a.setMode; i++) {
+          const cx = colsInRow === 1 ? (rX + sW / 2) : (startX + i * setStep);
+          bubbles.push({ label: SET_LETTERS[i], x: cx, y: cy, r: UNIFORM_BUBBLE_R, ...toNorm(cx, cy, UNIFORM_BUBBLE_R) });
+        }
+        setBlock = { x: rX, y: sY, w: sW, h: sH, bubbles };
+      }
+      curY += bandH + (isH ? 2.4 : 3.2);
     }
 
-    // Reserve minimum baseline space for Written Sections first so MC/TF stays compact and readable,
-    // then expand Written Sections UPWARD to fill 100% of unused bond paper space!
+    // Reserve minimum baseline space for Written Sections (Multi-Type sheets)
     const writtenList = getWrittenPartsList(a);
-    const footerReserve = 6.2;
+    const footerReserve = isH ? 5.2 : 6.2;
     const availTotalH = cB - footerReserve - curY;
     const writtenBoxes = [];
     const hasWritten = !isQ && writtenList.length > 0;
@@ -3662,7 +3702,6 @@
     const hasMc = a.parts.mc.enabled && a.parts.mc.count > 0;
     const hasTf = a.parts.tf.enabled && a.parts.tf.count > 0;
 
-    // Split horizontal space cleanly if BOTH MC and T/F are enabled!
     const tfWidth = hasTf ? (hasMc ? Math.min(44, cW * 0.24) : Math.min(82, cW)) : 0;
     const mcWidth = hasMc ? (cW - (hasTf ? tfWidth + 3.5 : 0)) : 0;
 
@@ -3670,22 +3709,25 @@
     if (hasMc) {
       const cols = computeMcCols(a, mode);
       const rows = Math.ceil(a.parts.mc.count / cols);
-      const gap = cols >= 5 ? 2.2 : 3.2;
-      const colW = (mcWidth - (cols - 1) * gap) / cols;
-      const numW = cols >= 5 ? 5.8 : 6.8;
-      const headH = isQ ? 4.8 : 5.8;
-      const rStep = Math.min(isQ ? 6.0 : 6.8, (bubbleAreaH - headH - 1.5) / rows);
-      const cStep = (colW - numW - 2.2) / a.parts.mc.choices;
-      const br = Math.max(1.2, Math.min(2.2, (cStep - 0.7) / 2, (rStep - 0.7) / 2));
-      const actualH = headH + rows * rStep + 1.5;
+      const headH = isQ ? 5.0 : 5.8;
+      // Use locked uniform spacing across ALL sheets (18.0 pt x 14.8 pt) & exact 11.2 pt bubbles!
+      const cStep = UNIFORM_MC_DX;
+      const rStep = UNIFORM_MC_DY;
+      const br = UNIFORM_BUBBLE_R;
+      const numW = cols >= 5 ? 5.6 : 6.6;
+      const colW = numW + 0.9 + a.parts.mc.choices * cStep + 1.0;
+      const gap = cols > 1 ? Math.max(1.8, Math.min(5.0, (mcWidth - cols * colW) / (cols - 1))) : 0;
+      const totalGridW = cols * colW + (cols - 1) * gap;
+      const mcStartX = hasTf ? cL : (cL + Math.max(0, (mcWidth - totalGridW) / 2));
+      const actualH = headH + rows * rStep + 1.6;
 
       for (let c = 0; c < cols; c++) {
         const sIdx = c * rows; if (sIdx >= a.parts.mc.count) break;
         const eIdx = Math.min(a.parts.mc.count, sIdx + rows);
-        const x = cL + c * (colW + gap);
+        const x = mcStartX + c * (colW + gap);
         mcColsMeta.push({ col: c, x, y: curY, w: colW, h: actualH, headH, numW, cStep, rStep });
         for (let i = sIdx; i < eIdx; i++) {
-          const r = i - sIdx, cy = curY + headH + r * rStep + rStep / 2 + 0.4;
+          const r = i - sIdx, cy = curY + headH + r * rStep + rStep / 2 + 0.3;
           const bubbles = [];
           for (let ch = 0; ch < a.parts.mc.choices; ch++) {
             const cx = x + numW + 0.9 + ch * cStep + cStep / 2;
@@ -3702,16 +3744,16 @@
       const tx = hasMc ? (cL + mcWidth + 3.5) : cL;
       const cols = a.parts.tf.count > 20 ? 2 : 1;
       const rows = Math.ceil(a.parts.tf.count / cols);
-      const headH = isQ ? 4.8 : 5.8;
-      const rStep = Math.min(6.8, (bubbleAreaH - headH - 1.5) / rows);
-      const br = Math.max(1.3, Math.min(2.15, (rStep - 0.7) / 2));
-      const actualH = headH + rows * rStep + 1.5;
+      const headH = isQ ? 5.0 : 5.8;
+      const rStep = UNIFORM_MC_DY;
+      const br = UNIFORM_BUBBLE_R;
+      const actualH = headH + rows * rStep + 1.6;
       tfBox = { x: tx, y: curY, w: tfWidth, h: actualH, headH, rStep, cols };
       const colW = tfWidth / cols;
       for (let i = 0; i < a.parts.tf.count; i++) {
         const col = Math.floor(i / rows), r = i % rows;
         const ox = tx + col * colW;
-        const cy = curY + headH + r * rStep + rStep / 2 + 0.4;
+        const cy = curY + headH + r * rStep + rStep / 2 + 0.3;
         const tX = ox + colW * 0.46, fX = ox + colW * 0.78;
         tfQuestions.push({
           number: i + 1, col, row: r, ox, colW, y: cy,
@@ -3723,7 +3765,19 @@
       }
     }
 
-    // Now place & expand Written Sections immediately below the actual bottom of MC/TF bubbles!
+    // Side timing ticks (rectangular aspect ratio > 2.5 so corner detector ignores them automatically)
+    const timingTicks = [];
+    const tickYStart = (mcColsMeta.length > 0 ? curY + mcColsMeta[0].headH : (tfBox ? curY + tfBox.headH : (idBlock ? curY : cT + headerH + 6)));
+    const tickYEnd = mcColsMeta.length > 0 ? (curY + mcColsMeta[0].h - 1.5) : (tfBox ? (curY + tfBox.h - 1.5) : (cB - 10));
+    if (!isQ && tickYEnd > tickYStart + 8) {
+      const tickStep = UNIFORM_MC_DY * 2;
+      for (let ty = tickYStart + UNIFORM_MC_DY / 2; ty <= tickYEnd; ty += tickStep) {
+        timingTicks.push({ x: fidM + 0.4, y: ty - 0.52, w: 2.8, h: 1.04 });
+        timingTicks.push({ x: W - fidM - 3.2, y: ty - 0.52, w: 2.8, h: 1.04 });
+      }
+    }
+
+    // Written Sections immediately below the actual bottom of MC/TF bubbles
     if (hasWritten) {
       let bubbleBottomY = curY;
       if (mcColsMeta.length > 0) bubbleBottomY = Math.max(bubbleBottomY, curY + mcColsMeta[0].h);
@@ -3733,7 +3787,6 @@
       const totalGap = gap * (writtenList.length - 1);
       const fullH = Math.max(24, (cB - footerReserve) - startY - totalGap);
 
-      // Weight height by how many writable rows/lines each section needs
       const weights = writtenList.map(wp => {
         if (wp.key === "essay") return Math.max(4.5, Math.min(9, (wp.maxPts || 5) * 0.85));
         const cols = wp.count > 4 ? 2 : 1;
@@ -3756,73 +3809,115 @@
     }
 
     return {
-      mode, effId, cardW: W, cardH: H, code, fiducials, header, nameBoxNorm,
-      idBlock, setBlock, mcColsMeta, mcQuestions, tfBox, tfQuestions, writtenBoxes,
+      mode, effId, cardW: W, cardH: H, code, fiducials, midAnchors, topCenterBar, timingTicks,
+      header, nameBoxNorm, idBlock, guideBlock, setBlock, mcColsMeta, mcQuestions, tfBox, tfQuestions, writtenBoxes,
       cL, cR, cW, cB
     };
   }
 
   function renderCardSVG(a, layout, sim) {
-    const { fiducials, header, idBlock, setBlock, mcColsMeta, mcQuestions, tfBox, tfQuestions, writtenBoxes, cardW, cardH, mode } = layout;
-    const isQ = mode === "4UP", bold = a.strokeMode === "bold";
-    const bs = bold ? 0.4 : 0.26, boxS = bold ? 0.34 : 0.24;
+    const { fiducials, midAnchors, topCenterBar, timingTicks, header, idBlock, guideBlock, setBlock, mcColsMeta, mcQuestions, tfBox, tfQuestions, writtenBoxes, cardW, cardH, mode } = layout;
+    const isQ = mode === "4UP", isH = mode === "2UP", bold = a.strokeMode === "bold";
+    const bs = bold ? 0.42 : 0.28, boxS = bold ? 0.34 : 0.24;
     const ink = "#0f172a", muted = "#475569", faint = "#64748b";
     const out = [`<rect x="0" y="0" width="${cardW.toFixed(2)}" height="${cardH.toFixed(2)}" fill="#fff"/>`];
 
-    fiducials.forEach(f => out.push(`<rect x="${f.x.toFixed(2)}" y="${f.y.toFixed(2)}" width="${f.w}" height="${f.h}" fill="#000"/>`));
+    // 4 Corner Anchors + Orientation Marker + Mid-Edge Anchors + Top Center Bar + Side Timing Ticks
+    fiducials.forEach(f => out.push(`<rect x="${f.x.toFixed(2)}" y="${f.y.toFixed(2)}" width="${f.w.toFixed(2)}" height="${f.h.toFixed(2)}" fill="#000"/>`));
     const tl = fiducials[0];
-    out.push(`<rect x="${(tl.x + tl.w + 0.9).toFixed(2)}" y="${tl.y.toFixed(2)}" width="1.1" height="${tl.h}" fill="#000"/>`);
+    out.push(`<rect x="${(tl.x + tl.w + 0.85).toFixed(2)}" y="${tl.y.toFixed(2)}" width="1.05" height="${tl.h.toFixed(2)}" fill="#000"/>`);
+    if (midAnchors) midAnchors.forEach(m => out.push(`<rect x="${m.x.toFixed(2)}" y="${m.y.toFixed(2)}" width="${m.w.toFixed(2)}" height="${m.h.toFixed(2)}" fill="#000"/>`));
+    if (topCenterBar) out.push(`<rect x="${topCenterBar.x.toFixed(2)}" y="${topCenterBar.y.toFixed(2)}" width="${topCenterBar.w.toFixed(2)}" height="${topCenterBar.h.toFixed(2)}" fill="#000"/>`);
+    if (timingTicks) timingTicks.forEach(t => out.push(`<rect x="${t.x.toFixed(2)}" y="${t.y.toFixed(2)}" width="${t.w.toFixed(2)}" height="${t.h.toFixed(2)}" fill="#000"/>`));
 
-    // Header
-    const scoreW = a.showScoreBox ? (isQ ? 16 : 26) : 0, titleW = header.w - (a.showScoreBox ? scoreW + 2.5 : 0);
-    out.push(`<text x="${header.x.toFixed(2)}" y="${(header.y + 4.2).toFixed(2)}" font-family="Arial,sans-serif" font-size="${isQ ? 2.4 : 3.6}" font-weight="800" fill="${ink}">${esc((a.school || "ANSWER SHEET").toUpperCase())}</text>`);
-    out.push(`<text x="${header.x.toFixed(2)}" y="${(header.y + (isQ ? 6.8 : 8.4)).toFixed(2)}" font-family="Arial,sans-serif" font-size="${isQ ? 1.9 : 2.6}" font-weight="600" fill="${muted}">${esc([a.title, a.subject].filter(Boolean).join(" • "))}</text>`);
-    if (!isQ) out.push(`<text x="${(header.x + titleW).toFixed(2)}" y="${(header.y + 4.0).toFixed(2)}" text-anchor="end" font-family="monospace" font-size="2.2" font-weight="700" fill="${ink}">${esc(layout.code)}</text>`);
-    out.push(`<line x1="${header.x.toFixed(2)}" y1="${(header.y + (isQ ? 8 : 10.2)).toFixed(2)}" x2="${(header.x + titleW).toFixed(2)}" y2="${(header.y + (isQ ? 8 : 10.2)).toFixed(2)}" stroke="${ink}" stroke-width="${boxS}"/>`);
+    // Header: [SCHOOL NAME] • [EXAM NAME] top-left ABOVE ANSWER SHEET
+    const scoreW = a.showScoreBox ? (isQ ? 16 : 25) : 0, titleW = header.w - (a.showScoreBox ? scoreW + 2.5 : 0);
+    const schoolExam = [(a.school || "SCHOOL NAME").toUpperCase(), [a.title, a.subject].filter(Boolean).join(" • ")].filter(Boolean).join("  •  ");
+    out.push(`<text x="${header.x.toFixed(2)}" y="${(header.y + (isQ ? 2.6 : 3.2)).toFixed(2)}" font-family="Arial,sans-serif" font-size="${isQ ? 1.8 : 2.35}" font-weight="700" fill="${muted}">${esc(schoolExam)}</text>`);
+    out.push(`<text x="${header.x.toFixed(2)}" y="${(header.y + (isQ ? 5.9 : 8.2)).toFixed(2)}" font-family="Arial,sans-serif" font-size="${isQ ? 2.8 : (isH ? 4.2 : 4.8)}" font-weight="800" fill="${ink}">ANSWER SHEET</text>`);
+    if (!isQ) out.push(`<text x="${(header.x + titleW).toFixed(2)}" y="${(header.y + 8.0).toFixed(2)}" text-anchor="end" font-family="monospace" font-size="2.1" font-weight="700" fill="${faint}">${esc(layout.code)}</text>`);
+    out.push(`<line x1="${header.x.toFixed(2)}" y1="${(header.y + (isQ ? 7.2 : 10.2)).toFixed(2)}" x2="${(header.x + titleW).toFixed(2)}" y2="${(header.y + (isQ ? 7.2 : 10.2)).toFixed(2)}" stroke="${ink}" stroke-width="${boxS}"/>`);
 
-    const l1 = header.y + (isQ ? 12.6 : 16.5), l2 = header.y + (isQ ? 17.2 : 23.0);
+    // Generous handwriting line spacing between Name/Date and Section/Subject rows
+    const l1 = header.y + (isQ ? 12.2 : (isH ? 18.2 : 19.6));
+    const l2 = header.y + (isQ ? 18.0 : (isH ? 27.2 : 29.4));
     out.push(`<text x="${header.x.toFixed(2)}" y="${l1.toFixed(2)}" font-family="Arial,sans-serif" font-size="${isQ ? 1.8 : 2.25}" font-weight="700" fill="${ink}">NAME:</text>`);
-    out.push(`<line x1="${(header.x + 10.5).toFixed(2)}" y1="${(l1 + 0.4).toFixed(2)}" x2="${(header.x + titleW).toFixed(2)}" y2="${(l1 + 0.4).toFixed(2)}" stroke="${ink}" stroke-width="0.22"/>`);
-    const secLbl = (a.sectionLabel || "SECTION").toUpperCase();
+    out.push(`<line x1="${(header.x + 11.2).toFixed(2)}" y1="${(l1 + 0.5).toFixed(2)}" x2="${(header.x + titleW * 0.68).toFixed(2)}" y2="${(l1 + 0.5).toFixed(2)}" stroke="${ink}" stroke-width="0.24"/>`);
+    out.push(`<text x="${(header.x + titleW * 0.705).toFixed(2)}" y="${l1.toFixed(2)}" font-family="Arial,sans-serif" font-size="${isQ ? 1.8 : 2.2}" font-weight="700" fill="${ink}">DATE:</text>`);
+    out.push(`<line x1="${(header.x + titleW * 0.705 + 10.0).toFixed(2)}" y1="${(l1 + 0.5).toFixed(2)}" x2="${(header.x + titleW).toFixed(2)}" y2="${(l1 + 0.5).toFixed(2)}" stroke="${ink}" stroke-width="0.24"/>`);
+
+    const secLbl = (a.sectionLabel || "GRADE / SECTION").toUpperCase();
     out.push(`<text x="${header.x.toFixed(2)}" y="${l2.toFixed(2)}" font-family="Arial,sans-serif" font-size="${isQ ? 1.8 : 2.2}" font-weight="700" fill="${ink}">${esc(secLbl)}:</text>`);
-    out.push(`<line x1="${(header.x + Math.max(12, secLbl.length * 1.5 + 3)).toFixed(2)}" y1="${(l2 + 0.4).toFixed(2)}" x2="${(header.x + titleW * 0.58).toFixed(2)}" y2="${(l2 + 0.4).toFixed(2)}" stroke="${ink}" stroke-width="0.22"/>`);
-    out.push(`<text x="${(header.x + titleW * 0.61).toFixed(2)}" y="${l2.toFixed(2)}" font-family="Arial,sans-serif" font-size="${isQ ? 1.8 : 2.2}" font-weight="700" fill="${ink}">DATE:</text>`);
-    out.push(`<line x1="${(header.x + titleW * 0.61 + 10).toFixed(2)}" y1="${(l2 + 0.4).toFixed(2)}" x2="${(header.x + titleW).toFixed(2)}" y2="${(l2 + 0.4).toFixed(2)}" stroke="${ink}" stroke-width="0.22"/>`);
+    out.push(`<line x1="${(header.x + Math.max(16, secLbl.length * 1.48 + 3.0)).toFixed(2)}" y1="${(l2 + 0.5).toFixed(2)}" x2="${(header.x + titleW * 0.58).toFixed(2)}" y2="${(l2 + 0.5).toFixed(2)}" stroke="${ink}" stroke-width="0.24"/>`);
+    out.push(`<text x="${(header.x + titleW * 0.605).toFixed(2)}" y="${l2.toFixed(2)}" font-family="Arial,sans-serif" font-size="${isQ ? 1.8 : 2.2}" font-weight="700" fill="${ink}">SUBJECT:</text>`);
+    out.push(`<line x1="${(header.x + titleW * 0.605 + 15.2).toFixed(2)}" y1="${(l2 + 0.5).toFixed(2)}" x2="${(header.x + titleW).toFixed(2)}" y2="${(l2 + 0.5).toFixed(2)}" stroke="${ink}" stroke-width="0.24"/>`);
 
     if (a.showScoreBox) {
       const sx = header.x + titleW + 2.5, sy = header.y + 0.5, sh = header.h - 1;
       out.push(`<rect x="${sx.toFixed(2)}" y="${sy.toFixed(2)}" width="${scoreW}" height="${sh.toFixed(2)}" rx="1" fill="none" stroke="${ink}" stroke-width="${boxS}"/>`);
-      out.push(`<line x1="${sx.toFixed(2)}" y1="${(sy + 5.5).toFixed(2)}" x2="${(sx + scoreW).toFixed(2)}" y2="${(sy + 5.5).toFixed(2)}" stroke="${ink}" stroke-width="${boxS}"/>`);
-      out.push(`<text x="${(sx + scoreW / 2).toFixed(2)}" y="${(sy + 3.9).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="2.2" font-weight="800" fill="${ink}">SCORE</text>`);
-      out.push(`<text x="${(sx + scoreW / 2).toFixed(2)}" y="${(sy + sh - 2.0).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="2.2" fill="${faint}">/ ${getAssessmentTotalPts(a)}</text>`);
+      out.push(`<line x1="${sx.toFixed(2)}" y1="${(sy + 5.8).toFixed(2)}" x2="${(sx + scoreW).toFixed(2)}" y2="${(sy + 5.8).toFixed(2)}" stroke="${ink}" stroke-width="${boxS}"/>`);
+      out.push(`<text x="${(sx + scoreW / 2).toFixed(2)}" y="${(sy + 4.1).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="2.2" font-weight="800" fill="${ink}">SCORE</text>`);
+      out.push(`<text x="${(sx + scoreW / 2).toFixed(2)}" y="${(sy + sh - 2.2).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="2.2" fill="${faint}">/ ${getAssessmentTotalPts(a)}</text>`);
     }
 
-    // Compact ID Block
+    // Student ID Grid (uniform 11.2 pt bubbles & 14.0 pt spacing)
     if (idBlock) {
       const { x, y, w, h, colStep, digits } = idBlock;
       out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="1" fill="none" stroke="${ink}" stroke-width="${boxS}"/>`);
       out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="4.2" rx="0.7" fill="#0f172a"/>`);
-      out.push(`<text x="${(x + w / 2).toFixed(2)}" y="${(y + 3.0).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="2.0" font-weight="700" fill="#fff">${layout.effId === 12 ? "LRN (12-DIGIT)" : `ID (${layout.effId}-DIGIT)`}</text>`);
+      out.push(`<text x="${(x + w / 2).toFixed(2)}" y="${(y + 3.0).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="2.0" font-weight="700" fill="#fff">${layout.effId === 12 ? "LRN (12-DIGIT)" : `STUDENT ID (${layout.effId}-DIGIT)`}</text>`);
       digits.forEach(col => {
         out.push(`<rect x="${(col.x - colStep / 2 + 0.25).toFixed(2)}" y="${col.writeBoxY.toFixed(2)}" width="${(colStep - 0.5).toFixed(2)}" height="4.6" fill="#fff" stroke="${ink}" stroke-width="0.22"/>`);
         col.bubbles.forEach(b => {
           const fill = sim && sim.id && sim.id[col.col] === String(b.digit);
           out.push(`<circle cx="${b.x.toFixed(2)}" cy="${b.y.toFixed(2)}" r="${b.r.toFixed(2)}" fill="${fill ? "#1e293b" : "#fff"}" stroke="${ink}" stroke-width="${bs}"/>`);
-          if (!fill) out.push(`<text x="${b.x.toFixed(2)}" y="${(b.y + b.r * 0.36).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="${(b.r * 1.05).toFixed(2)}" font-weight="600" fill="${muted}">${b.digit}</text>`);
+          if (!fill) out.push(`<text x="${b.x.toFixed(2)}" y="${(b.y + b.r * 0.36).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="${(b.r * 1.02).toFixed(2)}" font-weight="600" fill="${muted}">${b.digit}</text>`);
         });
       });
     }
 
-    // Set Block
+    // Shading Guide Box
+    if (guideBlock) {
+      const { x, y, w, h } = guideBlock;
+      out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="1" fill="#f8fafc" stroke="${ink}" stroke-width="${boxS}"/>`);
+      out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="4.2" rx="0.7" fill="#334155"/>`);
+      out.push(`<text x="${(x + w / 2).toFixed(2)}" y="${(y + 3.0).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="1.95" font-weight="700" fill="#fff">SHADING GUIDE</text>`);
+      const cy = y + Math.min(11.5, h * 0.40);
+      const rEx = 1.98;
+      // Good example (solid filled)
+      const gx = x + Math.min(10, w * 0.22);
+      out.push(`<circle cx="${gx.toFixed(2)}" cy="${cy.toFixed(2)}" r="${rEx}" fill="#0f172a" stroke="#0f172a" stroke-width="0.28"/>`);
+      out.push(`<text x="${(gx + 3.6).toFixed(2)}" y="${(cy + 0.75).toFixed(2)}" font-family="Arial,sans-serif" font-size="2.0" font-weight="700" fill="#15803d">CORRECT</text>`);
+      // Bad examples row
+      const by = cy + 7.2;
+      const bx1 = x + Math.min(10, w * 0.22);
+      const bx2 = bx1 + 7.0;
+      const bx3 = bx2 + 7.0;
+      if (by + 4.0 < y + h) {
+        out.push(`<circle cx="${bx1.toFixed(2)}" cy="${by.toFixed(2)}" r="${rEx}" fill="#fff" stroke="${ink}" stroke-width="0.28"/>`);
+        out.push(`<line x1="${(bx1 - 1.2).toFixed(2)}" y1="${(by - 1.2).toFixed(2)}" x2="${(bx1 + 1.2).toFixed(2)}" y2="${(by + 1.2).toFixed(2)}" stroke="#b91c1c" stroke-width="0.45"/>`);
+        out.push(`<line x1="${(bx1 + 1.2).toFixed(2)}" y1="${(by - 1.2).toFixed(2)}" x2="${(bx1 - 1.2).toFixed(2)}" y2="${(by + 1.2).toFixed(2)}" stroke="#b91c1c" stroke-width="0.45"/>`);
+        out.push(`<circle cx="${bx2.toFixed(2)}" cy="${by.toFixed(2)}" r="${rEx}" fill="#fff" stroke="${ink}" stroke-width="0.28"/>`);
+        out.push(`<polyline points="${(bx2 - 1.1).toFixed(2)},${by.toFixed(2)} ${(bx2 - 0.2).toFixed(2)},${(by + 1.0).toFixed(2)} ${(bx2 + 1.3).toFixed(2)},${(by - 1.1).toFixed(2)}" fill="none" stroke="#b91c1c" stroke-width="0.45"/>`);
+        out.push(`<circle cx="${bx3.toFixed(2)}" cy="${by.toFixed(2)}" r="${rEx}" fill="#fff" stroke="${ink}" stroke-width="0.28"/>`);
+        out.push(`<circle cx="${bx3.toFixed(2)}" cy="${by.toFixed(2)}" r="0.8" fill="#b91c1c"/>`);
+        if (w >= 46) {
+          out.push(`<text x="${(bx3 + 3.4).toFixed(2)}" y="${(by + 0.7).toFixed(2)}" font-family="Arial,sans-serif" font-size="1.9" font-weight="700" fill="#b91c1c">WRONG</text>`);
+        }
+        out.push(`<text x="${(x + 2.8).toFixed(2)}" y="${(y + h - 2.6).toFixed(2)}" font-family="Arial,sans-serif" font-size="1.8" fill="${muted}">Shade darkly &amp; cleanly. Avoid stray marks.</text>`);
+      }
+    }
+
+    // Set / Key Block (placed BELOW Shading Guide using uniform 11.2 pt bubbles)
     if (setBlock) {
       const { x, y, w, h, bubbles } = setBlock;
       out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="1" fill="none" stroke="${ink}" stroke-width="${boxS}"/>`);
       out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="4.2" rx="0.7" fill="#0f172a"/>`);
-      out.push(`<text x="${(x + w / 2).toFixed(2)}" y="${(y + 3.0).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="2.0" font-weight="700" fill="#fff">SET</text>`);
+      out.push(`<text x="${(x + w / 2).toFixed(2)}" y="${(y + 3.0).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="2.0" font-weight="700" fill="#fff">TEST SET / KEY</text>`);
       bubbles.forEach(b => {
         const fill = sim && sim.set === b.label;
-        out.push(`<text x="${(b.x - 4.6).toFixed(2)}" y="${(b.y + 0.8).toFixed(2)}" text-anchor="end" font-family="Arial,sans-serif" font-size="2.3" font-weight="700" fill="${ink}">${b.label}</text>`);
         out.push(`<circle cx="${b.x.toFixed(2)}" cy="${b.y.toFixed(2)}" r="${b.r.toFixed(2)}" fill="${fill ? "#1e293b" : "#fff"}" stroke="${ink}" stroke-width="${bs}"/>`);
+        if (!fill) out.push(`<text x="${b.x.toFixed(2)}" y="${(b.y + b.r * 0.36).toFixed(2)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="${(b.r * 0.98).toFixed(2)}" font-weight="700" fill="${ink}">${b.label}</text>`);
       });
     }
 
@@ -3867,7 +3962,7 @@
       });
     }
 
-    // Written Boxes (Identification / Enumeration / Short Essay) — maximized writable space
+    // Written Boxes (Identification / Enumeration / Short Essay)
     writtenBoxes.forEach(wb => {
       const hdrH = 5.4;
       const orderTag = wb.key === "enum" ? (Array.isArray(wb.groups) && wb.groups.length > 1 ? "  •  GROUPED ORDER RULES" : (wb.groups && wb.groups[0] && wb.groups[0].orderMode === "order" ? "  •  IN ORDER" : (wb.orderMode === "order" ? "  •  IN ORDER" : "  •  ANY ORDER"))) : "";
@@ -3901,7 +3996,7 @@
     });
 
     // Footer
-    out.push(`<text x="${layout.cL.toFixed(2)}" y="${(cardH - 5.5).toFixed(2)}" font-family="monospace" font-size="1.8" fill="${faint}">${esc(layout.code)} • ZipScan Offline v0.9.8</text>`);
+    out.push(`<text x="${layout.cL.toFixed(2)}" y="${(cardH - 4.6).toFixed(2)}" font-family="monospace" font-size="1.75" fill="${faint}">${esc(layout.code)} • ZipScan Phase 3 (Uniform 11.2pt)</text>`);
 
     if (debugOverlay) {
       out.push(`<g opacity="0.88">`);
@@ -3927,6 +4022,7 @@
       out.push(`<g stroke="#94a3b8" stroke-width="0.3" stroke-dasharray="2.4,1.8">`);
       if (a.sheetsPerPage === 2) {
         out.push(`<line x1="${(W / 2).toFixed(2)}" y1="0" x2="${(W / 2).toFixed(2)}" y2="${H}"/>`);
+        out.push(`<text x="${(W / 2 + 2.2).toFixed(2)}" y="14" transform="rotate(90 ${(W / 2 + 2.2).toFixed(2)} 14)" font-family="Arial,sans-serif" font-size="2.2" font-weight="700" fill="#64748b" stroke="none">✂ CUT ALONG LINE</text>`);
       } else {
         out.push(`<line x1="0" y1="${(H / 2).toFixed(2)}" x2="${W}" y2="${(H / 2).toFixed(2)}"/>`);
         out.push(`<line x1="${(W / 2).toFixed(2)}" y1="0" x2="${(W / 2).toFixed(2)}" y2="${H}"/>`);
