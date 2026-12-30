@@ -1353,7 +1353,7 @@
 <body>
 <div id="csZipTopBar" style="position:sticky;top:0;z-index:99999;display:flex;align-items:center;justify-content:space-between;background:#1e3a8a;color:#fff;padding:calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 12px)) 10px max(12px, env(safe-area-inset-left, 12px));font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.25);">
   <a id="csZipBackLink" href="./index.html?screen=hub" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);padding:8px 14px;border-radius:10px;min-height:36px;touch-action:manipulation;">← Back to ClassSuite</a>
-  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.9</span>
+  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.10</span>
 </div>
 <script>
   (function(){
@@ -5433,7 +5433,20 @@
                 sc._reprojectedDraw = true;
               }
             } catch (_) {}
-          } else {
+    
+      // v1.1.9 / v1.0.12: Crop the annotated preview canvas tightly to the 4 corners when viewing
+      // (keeps Adjust Corners mode showing full raw image with corner handles!)
+      if (!editPinsMode && Array.isArray(sc.corners) && sc.corners.length === 4 && typeof window.warpCornersTightCanvas === "function") {
+        try {
+          const _croppedView = window.warpCornersTightCanvas(cvs, sc.corners, 1100);
+          if (_croppedView && _croppedView !== cvs && _croppedView.width > 50 && _croppedView.height > 50) {
+            cvs.width = _croppedView.width;
+            cvs.height = _croppedView.height;
+            cvs.getContext("2d").drawImage(_croppedView, 0, 0);
+          }
+        } catch (_) {}
+      }
+      } else {
             sc._reprojectedDraw = false;
           }
         }
