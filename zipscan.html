@@ -1515,6 +1515,7 @@
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
         <button type="button" class="btn btn-sm btn-lock" id="btnToggleLock">Lock / Finalize</button>
+        <button type="button" class="btn btn-sm" id="btnClearExamPhotos" title="Free up device &amp; Firebase photo space while keeping scores and analysis">Clear Photos</button>
         <button type="button" class="btn btn-sm btn-danger" id="btnDeleteAssessment">Delete</button>
       </div>
     </div>
@@ -4007,6 +4008,8 @@
         val = Math.max(0, Math.min(wp.maxPts, cor));
         sc.writtenScores = sc.writtenScores || {};
         sc.writtenScores[wp.key] = val;
+        sc.updatedAt = Date.now();
+        if (a) a._updatedAt = Date.now();
         byPart[wp.key] = { score: val, max: wp.maxPts, correct: cor, incorrect: inc, unchecked: unc, count: wp.count };
       } else {
         val = Math.max(0, Math.min(wp.maxPts, Number((sc.writtenScores || {})[wp.key]) || 0));
@@ -4042,6 +4045,45 @@
     const a = getActiveAssessment(); if (!a) return;
     a.locked = false; persist(); renderAssessmentWorkspace(); showToast("Assessment unlocked.");
   });
+  document.getElementById("btnClearExamPhotos").addEventListener("click", () => {
+    const a = getActiveAssessment(); if (!a) return;
+    const scanIds = (a.scans || []).map(s => s && s.id).filter(Boolean);
+    if (!scanIds.length) { showToast("No scanned photos to clear for this exam."); return; }
+    openConfirmModal(
+      `Clear ${scanIds.length} Scan Photo(s)?`,
+      `This deletes ONLY the saved sheet photos for "${a.title}" from this device and Firebase (scan_photos) to free up storage. All scores, written/AI scores, answer keys, and item analysis stay 100% intact.`,
+      "Clear Photos",
+      async () => {
+        let clearedLocal = 0, clearedCloud = 0;
+        for (const sid of scanIds) {
+          try { await idbDeleteScanImage(sid); clearedLocal++; } catch (e) {}
+        }
+        (a.scans || []).forEach(s => { if (s) { s.hasSavedImg = false; s.hasIdbPhoto = false; delete s.dataUrl; delete s.imgDataUrl; } });
+        a._updatedAt = Date.now();
+        persist();
+        try {
+          const uploaded = new Set(JSON.parse(localStorage.getItem("zs_uploaded_photos_v1") || "[]"));
+          scanIds.forEach(sid => uploaded.delete(sid));
+          localStorage.setItem("zs_uploaded_photos_v1", JSON.stringify(Array.from(uploaded)));
+        } catch (e) {}
+        try {
+          if (currentUser && navigator.onLine) {
+            const { fsMod, db } = await loadFirebase();
+            const uid = currentUser.uid;
+            for (const sid of scanIds) {
+              try {
+                await fsMod.deleteDoc(fsMod.doc(db, "users", uid, "scan_photos", sid));
+                clearedCloud++;
+              } catch (e) {}
+            }
+          }
+        } catch (e) {}
+        renderScanTab();
+        showToast(`Cleared ${clearedLocal} local / ${clearedCloud} cloud photo(s). Scores kept!`);
+      }
+    );
+  });
+
   document.getElementById("btnDeleteAssessment").addEventListener("click", () => {
     const a = getActiveAssessment(); if (!a) return;
     if (a.locked) { showToast("Unlock the assessment before deleting."); return; }
@@ -4922,9 +4964,12 @@
     };
     const commitNewScan = (replaceId) => {
       if (replaceId) {
+        a.deletedScanIds = Array.isArray(a.deletedScanIds) ? a.deletedScanIds : [];
+        if (!a.deletedScanIds.includes(replaceId)) a.deletedScanIds.push(replaceId);
         a.scans = a.scans.filter(s => s.id !== replaceId);
         idbDeleteScanImage(replaceId);
       }
+      sc.updatedAt = Date.now();
       sc.hasSavedImg = true;
       a.scans.unshift(sc); a._updatedAt = Date.now(); activeScanId = sc.id; editPinsMode = !det.found;
       idbSaveScanImage(a.id, sc);
@@ -7661,6 +7706,14 @@ async function loadFirebase() {
   return fb;
 }
 
+function _zsScanTs(sc) {
+  if (!sc) return 0;
+  const v = sc.updatedAt || sc._updatedAt || sc.scannedAt || 0;
+  if (typeof v === "number") return v;
+  const p = Date.parse(v);
+  return isNaN(p) ? 0 : p;
+}
+function _zsHasObjKeys(o) { return o && typeof o === "object" && Object.keys(o).length > 0; }
 function mergeAssessments(localList, remoteList) {
   const byId = new Map();
   (remoteList || []).forEach(a => byId.set(a.id, a));
@@ -7670,7 +7723,24 @@ function mergeAssessments(localList, remoteList) {
     const delSet = new Set([...(rem.deletedScanIds || []), ...(loc.deletedScanIds || [])]);
     const scanMap = new Map();
     (rem.scans || []).forEach(s => { if (s && s.id && !delSet.has(s.id)) scanMap.set(s.id, s); });
-    (loc.scans || []).forEach(s => { if (s && s.id && !delSet.has(s.id)) scanMap.set(s.id, s); });
+    (loc.scans || []).forEach(lsc => {
+      if (!lsc || !lsc.id || delSet.has(lsc.id)) return;
+      const rsc = scanMap.get(lsc.id);
+      if (!rsc) { scanMap.set(lsc.id, lsc); return; }
+      const lTs = _zsScanTs(lsc);
+      const rTs = _zsScanTs(rsc);
+      const lHasW = _zsHasObjKeys(lsc.writtenScores) || _zsHasObjKeys(lsc.aiFeedback);
+      const rHasW = _zsHasObjKeys(rsc.writtenScores) || _zsHasObjKeys(rsc.aiFeedback);
+      if (lTs > rTs || (lHasW && !rHasW && lTs >= rTs)) {
+        scanMap.set(lsc.id, { ...rsc, ...lsc, updatedAt: Math.max(lTs, rTs) });
+      } else {
+        const merged = { ...lsc, ...rsc, updatedAt: Math.max(lTs, rTs) };
+        if (lsc.origW && !merged.origW) merged.origW = lsc.origW;
+        if (lsc.origH && !merged.origH) merged.origH = lsc.origH;
+        if (lsc.hasSavedImg && !merged.hasSavedImg) merged.hasSavedImg = true;
+        scanMap.set(lsc.id, merged);
+      }
+    });
     const mergedScans = Array.from(scanMap.values());
     const locTime = Number(loc._updatedAt || 0);
     const remTime = Number(rem._updatedAt || 0);
