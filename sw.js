@@ -1,4 +1,4 @@
-const CACHE_NAME = "classsuite-app-v1.1.4";
+const CACHE_NAME = "classsuite-app-v1.1.5";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
@@ -31,16 +31,18 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (req.mode === "navigate") {
+  // Network-first for HTML navigations so updates appear on the FIRST reopen when Wi-Fi is on,
+  // with seamless fallback to cached app when offline.
+  if (req.mode === "navigate" || url.pathname.endsWith(".html") || url.pathname.endsWith("/")) {
     const target = url.pathname.endsWith("zipscan.html") ? "./zipscan.html" : "./index.html";
     event.respondWith(
-      caches.match(target).then((cached) => {
-        if (cached) {
-          fetch(req).then((res) => { if (res && res.ok) caches.open(CACHE_NAME).then((c) => c.put(target, res.clone())); }).catch(() => {});
-          return cached;
+      fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(target, copy));
         }
-        return fetch(req).catch(() => caches.match(target));
-      })
+        return res;
+      }).catch(() => caches.match(target).then((cached) => cached || caches.match("./index.html")))
     );
     return;
   }

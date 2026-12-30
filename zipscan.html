@@ -5232,13 +5232,14 @@
               const projDraw = makeHomog(sc.corners);
               if (clDraw && projDraw) {
                 const mapPts = (b) => {
-                  const pt = projDraw(b.x, b.y);
-                  const ptR = projDraw(b.x + b.r, b.y);
+                  const pt = projDraw(b.nx, b.ny);
+                  const ptR = projDraw(b.nx + b.nrx, b.ny);
                   return { px: pt.x, py: pt.y, pr: Math.max(2, Math.hypot(ptR.x - pt.x, ptR.y - pt.y)) };
                 };
                 const drawReproj = (items, ansObj, keyObj, bonObj) => {
                   (items || []).forEach(it => {
-                    const picked = (ansObj || {})[it.num] || "", key = (keyObj || {})[it.num] || "", bon = !!(bonObj || {})[it.num];
+                    const qNum = it.number !== undefined ? it.number : it.num;
+                    const picked = (ansObj || {})[qNum] || "", key = (keyObj || {})[qNum] || "", bon = !!(bonObj || {})[qNum];
                     (it.bubbles || []).forEach(b => {
                       if (picked === b.choice) {
                         const mp = mapPts(b);
@@ -5249,11 +5250,11 @@
                     });
                   });
                 };
-                drawReproj(clDraw.mcItems, sc.mc, a.mcKeys[sc.set], a.mcBonus);
-                drawReproj(clDraw.tfItems, sc.tf, a.tfKeys[sc.set], a.tfBonus);
-                if (clDraw.idCols && sc.rawId) {
+                drawReproj(clDraw.mcQuestions, sc.mc, a.mcKeys[sc.set], a.mcBonus);
+                drawReproj(clDraw.tfQuestions, sc.tf, a.tfKeys[sc.set], a.tfBonus);
+                if (clDraw.idBlock && Array.isArray(clDraw.idBlock.digits) && sc.rawId) {
                   const idStr = String(sc.rawId).replace(/\D/g, "");
-                  clDraw.idCols.forEach((col, ci) => {
+                  clDraw.idBlock.digits.forEach((col, ci) => {
                     const dig = idStr[ci];
                     if (dig === undefined) return;
                     const b = (col.bubbles || []).find(bb => String(bb.digit) === dig);
