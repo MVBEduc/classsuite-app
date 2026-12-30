@@ -1353,7 +1353,7 @@
 <body>
 <div id="csZipTopBar" style="position:sticky;top:0;z-index:99999;display:flex;align-items:center;justify-content:space-between;background:#1e3a8a;color:#fff;padding:calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 12px)) 10px max(12px, env(safe-area-inset-left, 12px));font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.25);">
   <a id="csZipBackLink" href="./index.html?screen=hub" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);padding:8px 14px;border-radius:10px;min-height:36px;touch-action:manipulation;">← Back to ClassSuite</a>
-  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.8</span>
+  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.9</span>
 </div>
 <script>
   (function(){
@@ -1805,7 +1805,7 @@
         <div class="mobile-review-bar" id="mobileReviewBar">
           <button type="button" class="btn btn-sm" id="btnBackToScanner" style="background:#334155;color:#fff;border-color:#475569;flex:0 0 auto;">← Scanner</button>
           <strong id="mobileReviewTitle">Paper Review</strong>
-          <button type="button" class="btn btn-sm btn-danger" id="btnReviewDeleteScan" style="flex:0 0 auto;padding:0 10px;">Delete</button>
+          <button type="button" class="btn btn-sm" id="btnSavePaperOverrides" style="flex:0 0 auto;padding:0 10px;background:#16a34a;color:#fff;border-color:#15803d;font-weight:800;margin-right:4px;">💾 Save</button><button type="button" class="btn btn-sm btn-danger" id="btnReviewDeleteScan" style="flex:0 0 auto;padding:0 10px;">Delete</button>
         </div>
         <div class="zg-review-tabs" id="zgReviewTabs">
           <button type="button" class="zg-review-tab-btn active" data-rv="image">Image</button>
@@ -4600,16 +4600,96 @@
     __zsDirtyKey = false;
     _updateSaveKeyBtn();
     if (navigator.onLine) {
-      if (typeof runSync === "function") {
+      if (typeof window.__ZS_PUSH_ASSESSMENT_NOW__ === "function") {
+        try { window.__ZS_PUSH_ASSESSMENT_NOW__(a); } catch (e) {}
+      } else if (typeof runSync === "function") {
         try { runSync(); } catch (e) {}
       } else if (window.parent && window.parent.__UNIFIED_HOST__ && typeof window.parent.__UNIFIED_HOST__.triggerCloudSyncNow === "function") {
         try { window.parent.__UNIFIED_HOST__.triggerCloudSyncNow(); } catch (e) {}
       }
+      if (!silent) showToast("Answer key saved & syncing!");
+    } else {
+      if (!silent) showToast("Saved offline — will sync when online.");
     }
-    if (!silent) showToast("Answer key saved & syncing to cloud!");
     return true;
   }
   window.saveActiveKeyNow = saveActiveKeyNow;
+
+  // v1.1.8 / v1.0.11: Per-paper override Save button (MC/TF + written scores) with instant cloud push
+  let __zsDirtyPaper = false;
+  function _updateSavePaperBtn() {
+    const b = document.getElementById("btnSavePaperOverrides");
+    if (!b) return;
+    if (__zsDirtyPaper) {
+      b.style.background = "#d97706";
+      b.style.borderColor = "#b45309";
+      b.textContent = "💾 Save*";
+    } else {
+      b.style.background = "#16a34a";
+      b.style.borderColor = "#15803d";
+      b.textContent = "💾 Save";
+    }
+  }
+  function markPaperDirty() {
+    __zsDirtyPaper = true;
+    _updateSavePaperBtn();
+  }
+  window.markPaperDirty = markPaperDirty;
+
+  function saveActivePaperNow(silent) {
+    const a = getActiveAssessment();
+    if (!a) return false;
+    const sc = (a.scans || []).find(s => s && s.id === activeScanId) || null;
+    if (sc) {
+      const ts = Date.now();
+      sc.updatedAt = ts;
+      sc._updatedAt = ts;
+      if (typeof scoreScan === "function") {
+        try { scoreScan(a, sc); } catch (e) {}
+      }
+      sc.updatedAt = ts;
+      sc._updatedAt = ts;
+    }
+    a._updatedAt = Date.now();
+    persist();
+    __zsDirtyPaper = false;
+    _updateSavePaperBtn();
+    if (navigator.onLine) {
+      if (typeof window.__ZS_PUSH_ASSESSMENT_NOW__ === "function") {
+        try { window.__ZS_PUSH_ASSESSMENT_NOW__(a); } catch (e) {}
+      } else if (typeof runSync === "function") {
+        try { runSync(); } catch (e) {}
+      } else if (window.parent && window.parent.__UNIFIED_HOST__ && typeof window.parent.__UNIFIED_HOST__.triggerCloudSyncNow === "function") {
+        try { window.parent.__UNIFIED_HOST__.triggerCloudSyncNow(); } catch (e) {}
+      }
+      if (!silent) showToast("Paper overrides saved & syncing!");
+    } else {
+      if (!silent) showToast("Saved offline — will sync when online.");
+    }
+    return true;
+  }
+  window.saveActivePaperNow = saveActivePaperNow;
+
+  document.addEventListener("click", (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest("#btnSavePaperOverrides") : null;
+    if (btn) saveActivePaperNow(false);
+  }, true);
+  // Mark paper dirty whenever user interacts with review overrides or written scores
+  document.addEventListener("input", (e) => {
+    const t = e.target;
+    if (!t) return;
+    if (t.closest && (t.closest("#rvAnswersWrap") || t.closest("#rvDetailsWrap") || t.closest(".written-score-row") || t.dataset.wsKey || t.dataset.ovItem)) {
+      markPaperDirty();
+    }
+  }, true);
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest("[data-ov-ans]") || t.closest("[data-ov-tf]") || t.closest("[data-enum-mark]") || t.closest("[data-ident-mark]")) {
+      markPaperDirty();
+    }
+  }, true);
+
 
   const _btnSaveKeyEl = document.getElementById("btnAkSaveKey");
   if (_btnSaveKeyEl) {
@@ -7220,8 +7300,89 @@ Include ONLY the section keys listed above. For "ident" and "enum", every item's
     openPrintableReport(`${a.title} - Results (${scopeLabel})`, html);
   });
 
+  
+  // v1.1.8 / v1.0.11: Tight 4-corner perspective warp crop (strips white scanner borders & background)
+  function warpCornersTightCanvas(srcCanvas, corners, maxLongEdge) {
+    if (!srcCanvas || !Array.isArray(corners) || corners.length !== 4) return srcCanvas;
+    try {
+      const pts = corners.map(p => ({ x: Number(p.x) || 0, y: Number(p.y) || 0 }));
+      // Compute width/height from the 4 corner distances
+      const d = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+      const topW = d(pts[0], pts[1]), botW = d(pts[3], pts[2]);
+      const leftH = d(pts[0], pts[3]), rightH = d(pts[1], pts[2]);
+      const rawW = Math.max(topW, botW), rawH = Math.max(leftH, rightH);
+      if (rawW < 100 || rawH < 100) return srcCanvas;
+      const cap = maxLongEdge || 1100;
+      const scale = Math.min(1, cap / Math.max(rawW, rawH));
+      const tw = Math.max(1, Math.round(rawW * scale));
+      const th = Math.max(1, Math.round(rawH * scale));
+      // Solve inverse homography from destination [0..tw, 0..th] -> source corners
+      if (typeof makeHomog !== "function") {
+        // Safe bounding-box crop fallback if makeHomog not present
+        const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+        const minX = Math.max(0, Math.floor(Math.min(...xs)));
+        const minY = Math.max(0, Math.floor(Math.min(...ys)));
+        const maxX = Math.min(srcCanvas.width, Math.ceil(Math.max(...xs)));
+        const maxY = Math.min(srcCanvas.height, Math.ceil(Math.max(...ys)));
+        const cw = Math.max(1, maxX - minX), ch = Math.max(1, maxY - minY);
+        const out = document.createElement("canvas");
+        const sc = Math.min(1, cap / Math.max(cw, ch));
+        out.width = Math.max(1, Math.round(cw * sc));
+        out.height = Math.max(1, Math.round(ch * sc));
+        out.getContext("2d").drawImage(srcCanvas, minX, minY, cw, ch, 0, 0, out.width, out.height);
+        return out;
+      }
+      // Projective warp using bilinear/homography sampling
+      const H = makeHomog(pts);
+      const out = document.createElement("canvas");
+      out.width = tw; out.height = th;
+      const octx = out.getContext("2d");
+      const sctx = srcCanvas.getContext("2d");
+      const sData = sctx.getImageData(0, 0, srcCanvas.width, srcCanvas.height);
+      const sp = sData.data, sw = srcCanvas.width, sh = srcCanvas.height;
+      const oData = octx.createImageData(tw, th);
+      const op = oData.data;
+      const invW = 1 / tw, invH = 1 / th;
+      for (let y = 0; y < th; y++) {
+        const ny = y * invH;
+        for (let x = 0; x < tw; x++) {
+          const nx = x * invW;
+          const pt = H(nx, ny);
+          const sx = Math.round(pt.x), sy = Math.round(pt.y);
+          const oi = (y * tw + x) * 4;
+          if (sx >= 0 && sx < sw && sy >= 0 && sy < sh) {
+            const si = (sy * sw + sx) * 4;
+            op[oi] = sp[si]; op[oi+1] = sp[si+1]; op[oi+2] = sp[si+2]; op[oi+3] = 255;
+          } else {
+            op[oi] = 255; op[oi+1] = 255; op[oi+2] = 255; op[oi+3] = 255;
+          }
+        }
+      }
+      octx.putImageData(oData, 0, 0);
+      return out;
+    } catch (_) {
+      return srcCanvas;
+    }
+  }
+  window.warpCornersTightCanvas = warpCornersTightCanvas;
+
   function buildAnnotatedScanDataUrl(sc, a) {
     if (!sc || !sc.imgCanvas) return "";
+    // v1.1.8 / v1.0.11: Tight 4-corner perspective crop for PDF downloads (no white scanner border/background)
+    const hasCorners = Array.isArray(sc.corners) && sc.corners.length === 4;
+    if (hasCorners) {
+      const tight = warpCornersTightCanvas(sc.imgCanvas, sc.corners, 1000);
+      if (tight && tight !== sc.imgCanvas && tight.width > 50 && tight.height > 50) {
+        const out = document.createElement("canvas");
+        const maxW = 720;
+        const scale = Math.min(1, maxW / tight.width);
+        out.width = Math.max(1, Math.round(tight.width * scale));
+        out.height = Math.max(1, Math.round(tight.height * scale));
+        const ctx = out.getContext("2d");
+        ctx.drawImage(tight, 0, 0, out.width, out.height);
+        return out.toDataURL("image/jpeg", 0.78);
+      }
+    }
     const maxW = 720;
     const scale = Math.min(1, maxW / sc.imgCanvas.width);
     const out = document.createElement("canvas");
@@ -7876,11 +8037,83 @@ async function loadFirebase() {
   const auth = authMod.getAuth(app);
   const db = fsMod.getFirestore(app);
   fb = { authMod, fsMod, auth, db };
+  let _zsAssessUnsub = null;
+  function detachAssessListener() {
+    if (_zsAssessUnsub) {
+      try { _zsAssessUnsub(); } catch (_) {}
+      _zsAssessUnsub = null;
+    }
+  }
+  function attachAssessListener(user) {
+    detachAssessListener();
+    if (!user || !navigator.onLine || typeof fsMod.onSnapshot !== "function") return;
+    try {
+      const colRef = fsMod.collection(db, "users", user.uid, "assessments");
+      _zsAssessUnsub = fsMod.onSnapshot(colRef, (snap) => {
+        if (!window.__ZS_LOCAL__ || !snap) return;
+        // Skip local pending writes echoing back
+        if (snap.metadata && snap.metadata.hasPendingWrites) return;
+        const remoteAssess = [];
+        snap.forEach(d => { const data = d.data(); if (data && data.id) remoteAssess.push(data); });
+        if (!remoteAssess.length) return;
+        const local = window.__ZS_LOCAL__.getState();
+        const trashedIds = new Set((local.trash || []).map(t => t && t.id).filter(Boolean));
+        const merged = mergeAssessments(local.assessments || [], remoteAssess)
+          .filter(a => a && a.id && !trashedIds.has(a.id));
+        const changed = JSON.stringify(merged.map(x => [x.id, x.keyUpdatedAt, x._updatedAt, (x.scans||[]).length]))
+          !== JSON.stringify((local.assessments || []).map(x => [x.id, x.keyUpdatedAt, x._updatedAt, (x.scans||[]).length]));
+        if (changed) {
+          window.__ZS_LOCAL__.setState({
+            classes: local.classes || [],
+            assessments: merged,
+            trash: local.trash || []
+          });
+          if (typeof window.__ZS_LOCAL__.refreshUi === "function") window.__ZS_LOCAL__.refreshUi();
+        }
+      }, (err) => {
+        console.warn("ZipScan live listener:", err && err.message ? err.message : err);
+      });
+    } catch (e) {
+      console.warn("attachAssessListener error:", e);
+    }
+  }
+
+  window.__ZS_PUSH_ASSESSMENT_NOW__ = async function(a) {
+    if (!currentUser || !navigator.onLine || !a || !a.id) return false;
+    try {
+      const clean = JSON.parse(JSON.stringify(a));
+      clean.scans = (clean.scans || []).map(s => {
+        const copy = { ...s };
+        delete copy.imgCanvas;
+        delete copy.dataUrl;
+        delete copy.photoDataUrl;
+        return copy;
+      });
+      await fsMod.setDoc(fsMod.doc(db, "users", currentUser.uid, "assessments", a.id), clean, { merge: true });
+      return true;
+    } catch (e) {
+      console.warn("Direct assessment push failed, falling back to runSync:", e);
+      if (typeof runSync === "function") runSync();
+      return false;
+    }
+  };
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) detachAssessListener();
+    else if (currentUser && navigator.onLine) attachAssessListener(currentUser);
+  });
+  window.addEventListener("beforeunload", detachAssessListener);
+  window.addEventListener("online", () => { if (currentUser) { attachAssessListener(currentUser); runSync(); } });
+  window.addEventListener("offline", detachAssessListener);
+
   authMod.onAuthStateChanged(auth, user => {
     currentUser = user || null;
     updateUi();
     if (currentUser && navigator.onLine) {
       runSync();
+      attachAssessListener(currentUser);
+    } else {
+      detachAssessListener();
     }
   });
   try { await authMod.getRedirectResult(auth); } catch (e) { showErr(e.message || String(e)); }
@@ -8047,7 +8280,10 @@ async function runSync() {
           const info = await window.__ZS_LOCAL__.getScanCanvas(a.id, sc.id);
           if (info && info.canvas) {
             try {
-              const dataUrl = compressForCloud(info.canvas);
+              const _cropSrc = (info.corners && info.corners.length === 4 && typeof window.warpCornersTightCanvas === "function")
+                ? window.warpCornersTightCanvas(info.canvas, info.corners, 1100)
+                : info.canvas;
+              const dataUrl = compressForCloud(_cropSrc);
               await fsMod.setDoc(fsMod.doc(db, "users", uid, "scan_photos", sc.id), {
                 assessmentId: a.id,
                 scanId: sc.id,
