@@ -1353,7 +1353,7 @@
 <body>
 <div id="csZipTopBar" style="position:sticky;top:0;z-index:99999;display:flex;align-items:center;justify-content:space-between;background:#1e3a8a;color:#fff;padding:calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 12px)) 10px max(12px, env(safe-area-inset-left, 12px));font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.25);">
   <a id="csZipBackLink" href="./index.html?screen=hub" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);padding:8px 14px;border-radius:10px;min-height:36px;touch-action:manipulation;">← Back to ClassSuite</a>
-  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.12</span>
+  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.13</span>
 </div>
 <script>
   (function(){
@@ -4679,7 +4679,7 @@
     const t = e.target;
     if (!t) return;
     if (t.closest && (t.closest("#rvAnswersWrap") || t.closest("#rvDetailsWrap") || t.closest(".written-score-row") || t.dataset.wsKey || t.dataset.ovItem)) {
-      markPaperDirty();
+      markPaperDirty(); try { if (typeof renderScanTab === 'function') renderScanTab(); } catch (_) {}
     }
   }, true);
   document.addEventListener("click", (e) => {
@@ -5485,6 +5485,10 @@
           (sc.idOv || []).forEach(o => { ctx.beginPath(); ctx.arc(o.px, o.py, o.pr * 1.1, 0, Math.PI * 2); ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.4; ctx.stroke(); });
         }
 
+            // v1.1.12 / v1.0.15: Draw written-section checks (✓/✗) & Short Essay score badge before tight preview crop
+      if (!editPinsMode && typeof window.drawWrittenAnnotationsOnCtx === "function" && Array.isArray(sc.corners) && sc.corners.length === 4) {
+        window.drawWrittenAnnotationsOnCtx(ctx, a, sc, sc.corners, cvs.width);
+      }
       // v1.1.10 / v1.0.13: Crop the finished annotated canvas tightly to the 4 corners ONLY when NOT already full-frame
       if (!editPinsMode && !sc.alreadyCropped && Array.isArray(sc.corners) && sc.corners.length === 4 && typeof window.warpCornersTightCanvas === "function") {
         const _cxs = sc.corners.map(p => p.x), _cys = sc.corners.map(p => p.y);
@@ -7415,6 +7419,105 @@ Include ONLY the section keys listed above. For "ident" and "enum", every item's
   }
   window.warpCornersTightCanvas = warpCornersTightCanvas;
 
+  
+  // v1.1.12 / v1.0.15: Draw teacher-style green check (✓), red X (✗) on Identification/Enumeration
+  // and score badge (e.g. 8/10) on Short Essay — shared by on-screen preview AND PDF paper download.
+  function drawWrittenAnnotationsOnCtx(ctx, a, sc, corners, cvsW) {
+    try {
+      if (!ctx || !a || !sc || !Array.isArray(corners) || corners.length !== 4) return;
+      if (typeof getCardDims !== "function" || typeof computeCardLayout !== "function" || typeof makeHomog !== "function") return;
+      const { cardW, cardH, mode } = getCardDims(a);
+      const cl = computeCardLayout(a, cardW, cardH, mode);
+      if (!cl || !Array.isArray(cl.writtenBoxes) || !cl.writtenBoxes.length) return;
+      const proj = makeHomog(corners);
+      if (!proj) return;
+      const checksAll = sc.writtenItemChecks || {};
+      const scoresAll = sc.writtenScores || {};
+      const baseFont = Math.max(12, Math.round((cvsW || 800) * 0.022));
+
+      cl.writtenBoxes.forEach(wb => {
+        if (!wb || !wb.norm) return;
+        const { nx0, ny0, nx1, ny1 } = wb.norm;
+        const pTL = proj(nx0, ny0), pTR = proj(nx1, ny0), pBR = proj(nx1, ny1), pBL = proj(nx0, ny1);
+        const boxW = Math.hypot(pTR.x - pTL.x, pTR.y - pTL.y);
+        const boxH = Math.hypot(pBL.x - pTL.x, pBL.y - pTL.y);
+        if (boxW < 30 || boxH < 20) return;
+
+        // Top-right score pill badge (Ident, Enum, and Essay)
+        const rawScore = scoresAll[wb.key];
+        const hasChecks = checksAll[wb.key] && Object.keys(checksAll[wb.key]).length > 0;
+        const hasScore = rawScore !== undefined && rawScore !== null && rawScore !== "";
+        if (hasScore || hasChecks) {
+          let ptsVal = hasScore ? Number(rawScore) : 0;
+          if (!hasScore && hasChecks) {
+            for (let i = 1; i <= (wb.count || 0); i++) {
+              const v = checksAll[wb.key][i];
+              if (v === 1 || v === true) ptsVal++;
+            }
+          }
+          const maxPts = Number(wb.maxPts) || Number(wb.count) || 0;
+          const badgeTxt = `${ptsVal}/${maxPts}`;
+          const fSz = Math.max(11, Math.round(Math.min(boxH * 0.24, baseFont * 0.95)));
+          ctx.save();
+          ctx.font = `900 ${fSz}px system-ui, -apple-system, sans-serif`;
+          const tw = ctx.measureText(badgeTxt).width;
+          const pw = tw + fSz * 0.95, ph = fSz * 1.48;
+          const bx = pTR.x - pw - Math.max(6, boxW * 0.015);
+          const by = pTR.y + Math.max(4, boxH * 0.03);
+          const isZero = ptsVal <= 0;
+          ctx.fillStyle = isZero ? "rgba(254,242,242,0.94)" : "rgba(236,253,245,0.94)";
+          ctx.strokeStyle = isZero ? "#dc2626" : "#16a34a";
+          ctx.lineWidth = Math.max(1.8, (cvsW || 800) * 0.0024);
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(bx, by, pw, ph, ph * 0.45);
+          else ctx.rect(bx, by, pw, ph);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = isZero ? "#b91c1c" : "#15803d";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(badgeTxt, bx + pw / 2, by + ph / 2 + 0.5);
+          ctx.restore();
+        }
+
+        // Per-item green check (✓) / red X (✗) for Identification & Enumeration
+        if ((wb.key === "ident" || wb.key === "enum") && hasChecks && wb.count > 0) {
+          const itemMap = checksAll[wb.key];
+          const cols = wb.count > 4 ? 2 : 1;
+          const rows = Math.ceil(wb.count / cols);
+          const innerTop = ny0 + (ny1 - ny0) * 0.24;
+          const innerBot = ny1 - (ny1 - ny0) * 0.06;
+          const colW = (nx1 - nx0) / cols;
+          const rowH = (innerBot - innerTop) / Math.max(1, rows);
+          const mkSz = Math.max(11, Math.round(Math.min(boxH / Math.max(2, rows) * 0.72, baseFont * 0.92)));
+          ctx.save();
+          ctx.font = `900 ${mkSz}px system-ui, -apple-system, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          for (let i = 1; i <= wb.count; i++) {
+            const v = itemMap[i];
+            if (v !== 1 && v !== true && v !== 0 && v !== false) continue;
+            const ok = (v === 1 || v === true);
+            const c = Math.floor((i - 1) / rows);
+            const r = (i - 1) % rows;
+            const nx = nx0 + c * colW + colW * 0.14;
+            const ny = innerTop + (r + 0.5) * rowH;
+            const pt = proj(nx, ny);
+            // White halo so mark stays sharp over printed lines
+            ctx.lineWidth = Math.max(3, mkSz * 0.26);
+            ctx.strokeStyle = "rgba(255,255,255,0.92)";
+            const glyph = ok ? "✓" : "✗";
+            ctx.strokeText(glyph, pt.x, pt.y);
+            ctx.fillStyle = ok ? "#16a34a" : "#dc2626";
+            ctx.fillText(glyph, pt.x, pt.y);
+          }
+          ctx.restore();
+        }
+      });
+    } catch (_) {}
+  }
+  window.drawWrittenAnnotationsOnCtx = drawWrittenAnnotationsOnCtx;
+
   function buildAnnotatedScanDataUrl(sc, a) {
     if (!sc || !sc.imgCanvas) return "";
     // v1.1.8 / v1.0.11: Tight 4-corner perspective crop for PDF downloads (no white scanner border/background)
@@ -7429,6 +7532,9 @@ Include ONLY the section keys listed above. For "ident" and "enum", every item's
         out.height = Math.max(1, Math.round(tight.height * scale));
         const ctx = out.getContext("2d");
         ctx.drawImage(tight, 0, 0, out.width, out.height);
+        if (typeof window.drawWrittenAnnotationsOnCtx === "function") {
+          window.drawWrittenAnnotationsOnCtx(ctx, a, sc, [{x:0,y:0},{x:out.width,y:0},{x:out.width,y:out.height},{x:0,y:out.height}], out.width);
+        }
         return out.toDataURL("image/jpeg", 0.78);
       }
     }
@@ -7475,6 +7581,9 @@ Include ONLY the section keys listed above. For "ident" and "enum", every item's
       ctx.lineWidth = Math.max(2.2, sc.imgCanvas.width * 0.0028);
       ctx.stroke();
     });
+    if (typeof window.drawWrittenAnnotationsOnCtx === "function" && Array.isArray(sc.corners) && sc.corners.length === 4) {
+      window.drawWrittenAnnotationsOnCtx(ctx, a, sc, sc.corners, sc.imgCanvas.width);
+    }
     return out.toDataURL("image/jpeg", 0.78);
   }
 
