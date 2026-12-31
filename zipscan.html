@@ -1353,7 +1353,7 @@
 <body>
 <div id="csZipTopBar" style="position:sticky;top:0;z-index:99999;display:flex;align-items:center;justify-content:space-between;background:#1e3a8a;color:#fff;padding:calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 12px)) 10px max(12px, env(safe-area-inset-left, 12px));font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.25);">
   <a id="csZipBackLink" href="./index.html?screen=hub" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);padding:8px 14px;border-radius:10px;min-height:36px;touch-action:manipulation;">← Back to ClassSuite</a>
-  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.13</span>
+  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.14</span>
 </div>
 <script>
   (function(){
@@ -8438,19 +8438,17 @@ async function runSync() {
           const info = await window.__ZS_LOCAL__.getScanCanvas(a.id, sc.id);
           if (info && info.canvas) {
             try {
-              const _cropSrc = (info.corners && info.corners.length === 4 && typeof window.warpCornersTightCanvas === "function")
-                ? window.warpCornersTightCanvas(info.canvas, info.corners, 1100)
-                : info.canvas;
-              const dataUrl = compressForCloud(_cropSrc);
+              // v1.1.13: ALWAYS upload full, uncropped compressed image so corners/edges are never permanently chopped!
+              const dataUrl = compressForCloud(info.canvas);
               await fsMod.setDoc(fsMod.doc(db, "users", uid, "scan_photos", sc.id), {
                 assessmentId: a.id,
                 scanId: sc.id,
                 dataUrl,
-                origW: _cropSrc.width || info.origW || info.canvas.width,
-                origH: _cropSrc.height || info.origH || info.canvas.height,
-                alreadyCropped: (_cropSrc !== info.canvas),
-                corners: (_cropSrc !== info.canvas) ? [{ x: 0, y: 0 }, { x: _cropSrc.width, y: 0 }, { x: _cropSrc.width, y: _cropSrc.height }, { x: 0, y: _cropSrc.height }] : (info.corners || null),
-                cornersNorm: (_cropSrc !== info.canvas) ? [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] : (typeof computeCornersNorm === "function" ? computeCornersNorm(info.corners, info.origW || info.canvas.width, info.origH || info.canvas.height) : null),
+                origW: info.origW || info.canvas.width,
+                origH: info.origH || info.canvas.height,
+                alreadyCropped: false,
+                corners: info.corners || null,
+                cornersNorm: (typeof computeCornersNorm === "function" ? computeCornersNorm(info.corners, info.origW || info.canvas.width, info.origH || info.canvas.height) : null),
                 updatedAt: nowIso
               });
               uploadedSet.add(sc.id);
