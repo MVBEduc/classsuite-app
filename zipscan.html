@@ -1353,7 +1353,7 @@
 <body>
 <div id="csZipTopBar" style="position:sticky;top:0;z-index:99999;display:flex;align-items:center;justify-content:space-between;background:#1e3a8a;color:#fff;padding:calc(env(safe-area-inset-top, 0px) + 10px) max(12px, env(safe-area-inset-right, 12px)) 10px max(12px, env(safe-area-inset-left, 12px));font-family:system-ui,-apple-system,sans-serif;font-size:13px;font-weight:800;box-shadow:0 2px 10px rgba(0,0,0,.25);">
   <a id="csZipBackLink" href="./index.html?screen=hub" style="color:#fff;text-decoration:none;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.18);padding:8px 14px;border-radius:10px;min-height:36px;touch-action:manipulation;">← Back to ClassSuite</a>
-  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.11</span>
+  <span style="opacity:.85;font-size:11px;">ZipScan v1.2.12</span>
 </div>
 <script>
   (function(){
@@ -5379,20 +5379,35 @@
       document.getElementById("btnTogglePins").textContent = editPinsMode ? "Done" : "Adjust Corners";
       document.getElementById("btnRescanPins").style.display = editPinsMode ? "inline-flex" : "none";
       cvs.width = sc.imgCanvas.width; cvs.height = sc.imgCanvas.height;
-      // v1.1.10 / v1.0.13: Normalize out-of-bounds or already-cropped cloud photo corners BEFORE drawing box/rings!
+      // v1.1.11 / v1.0.14: Real detectCorners() guard — NEVER blindly snap uncropped sheets to [0,0..W,H]!
       let _drawCorners = Array.isArray(sc.corners) && sc.corners.length === 4 ? sc.corners : null;
       const _cw = cvs.width, _ch = cvs.height;
       const _isOutOfBounds = !_drawCorners || _drawCorners.some(p => !p || p.x < -_cw * 0.02 || p.x > _cw * 1.02 || p.y < -_ch * 0.02 || p.y > _ch * 1.02);
+      const _isBlindFullFrame = _drawCorners && _drawCorners.every(p => p && (p.x <= 1 || p.x >= _cw - 1) && (p.y <= 1 || p.y >= _ch - 1));
       if (sc.alreadyCropped === true) {
         _drawCorners = [{ x: 0, y: 0 }, { x: _cw, y: 0 }, { x: _cw, y: _ch }, { x: 0, y: _ch }];
         sc.corners = _drawCorners;
-      } else if (_isOutOfBounds) {
-        if (Array.isArray(sc.cornersNorm) && sc.cornersNorm.length === 4 && sc.cornersNorm.every(p => p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) {
-          _drawCorners = sc.cornersNorm.map(p => ({ x: p.x * _cw, y: p.y * _ch }));
-        } else {
-          _drawCorners = [{ x: 0, y: 0 }, { x: _cw, y: 0 }, { x: _cw, y: _ch }, { x: 0, y: _ch }];
+      } else if ((_isOutOfBounds || _isBlindFullFrame) && !sc._autoCornerChecked) {
+        sc._autoCornerChecked = true;
+        let _re = null;
+        if (typeof detectCorners === "function") {
+          try {
+            const det = detectCorners(sc.imgCanvas);
+            if (det && Array.isArray(det.corners) && det.corners.length === 4) _re = det.corners;
+            else if (Array.isArray(det) && det.length === 4) _re = det;
+          } catch (_) {}
         }
-        sc.corners = _drawCorners;
+        if (_re) {
+          _drawCorners = _re;
+          sc.corners = _drawCorners;
+          sc.cornersNorm = (typeof computeCornersNorm === "function") ? computeCornersNorm(_drawCorners, _cw, _ch) : sc.cornersNorm;
+        } else if (Array.isArray(sc.cornersNorm) && sc.cornersNorm.length === 4 && sc.cornersNorm.every(p => p && p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1)) {
+          _drawCorners = sc.cornersNorm.map(p => ({ x: p.x * _cw, y: p.y * _ch }));
+          sc.corners = _drawCorners;
+        } else if (typeof defCorners === "function") {
+          _drawCorners = defCorners(_cw, _ch);
+          sc.corners = _drawCorners;
+        }
       }
       const ctx = cvs.getContext("2d"); ctx.drawImage(sc.imgCanvas, 0, 0);
       ctx.strokeStyle = editPinsMode ? "#facc15" : "rgba(45,212,191,0.85)"; ctx.lineWidth = Math.max(2, cvs.width * 0.003); ctx.setLineDash([10, 6]);
